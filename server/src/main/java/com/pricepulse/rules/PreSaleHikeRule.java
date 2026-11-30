@@ -68,11 +68,11 @@ public class PreSaleHikeRule extends DiscountRule {
                 break;
             }
         }
-        if (peak == null) {
-            return Optional.empty(); // no prices in the 14 days before the sale
-        }
         if (base == null) {
-            base = oldestInWindow;
+            base = oldestInWindow; // nothing older than the window: use the oldest price inside it
+        }
+        if (peak == null || base == null) {
+            return Optional.empty(); // no prices in the 14 days before the sale
         }
 
         // 4. rise >= hike%   <=>   (peak - base) * 100 >= base * hike%   (exact)

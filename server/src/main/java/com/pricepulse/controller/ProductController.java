@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** GET /api/products/{id}/verdict and GET /api/products/{id}/history?days= (SDS 6). Shopper role. */
 @RestController
-@RequestMapping("/api/products")
+@RequestMapping("/api/products/{id}")
 public class ProductController {
 
     private final ProductService productService;
@@ -20,12 +20,12 @@ public class ProductController {
         this.productService = productService;
     }
 
-    @GetMapping("/{id}/verdict")
+    @GetMapping("/verdict")
     public VerdictResponse verdict(@PathVariable("id") Long productId) {
         return productService.latestVerdict(productId);
     }
 
-    @GetMapping("/{id}/history")
+    @GetMapping("/history")
     public ProductHistoryResponse history(@PathVariable("id") Long productId,
                                           @RequestParam(name = "days", defaultValue = "30") int days) {
         return productService.history(productId, days);

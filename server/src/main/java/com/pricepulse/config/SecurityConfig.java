@@ -27,7 +27,7 @@ import java.io.IOException;
  *   /api/auth/signup, /api/auth/login   anyone
  *   /api/admin/**                       ADMIN only   (a shopper gets 403 "Access denied for your role")
  *   /api/**                             SHOPPER only (the "Role" column of SDS 6)
- *   everything else                     public static files: dashboard pages and the demo store.
+ *   everything else                     public static files: dashboard pages and the Sample Store.
  *                                       They contain no data; all data comes from /api, which is protected.
  *
  * CORS: no CORS rules are added, so browsers only allow pages from this same server (the dashboard).
