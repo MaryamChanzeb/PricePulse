@@ -15,7 +15,7 @@ Instructor: Engr. Saad Mazhar Khan
 - Lets shoppers watch products with a target price and sends **one** alert per price drop, live on the dashboard and as a number on the extension icon.
 
 ## Technology
-Java 17, Spring Boot 3.5, Spring Data JPA, Spring Security (BCrypt, JWT), MySQL 8, JUnit 5, Mockito.
+Java 17, Spring Boot 3.5, Spring Data JPA, Spring Security (BCrypt, JWT), PostgreSQL on Supabase, JUnit 5, Mockito.
 Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScript, Bootstrap 5, Chart.js.
 
 ## Folder structure
@@ -38,7 +38,7 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
  background.js (the only part that talks to the server, holds the login token)
         |  POST /api/observations  with  Authorization: Bearer <token>
         v
- Server: security filter (token + role) -> controller -> services -> repositories -> MySQL
+ Server: security filter (token + role) -> controller -> services -> repositories -> PostgreSQL (Supabase)
    1. check price (FR-10), store supported (FR-11), same user within 6 h = duplicate (FR-12)
    2. new SKU -> create product (FR-14); jump of more than 60% -> FLAGGED for the admin (FR-13)
    3. DiscountAnalysisService: enough data? then run every DiscountRule
@@ -55,22 +55,20 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 ## How to run (Windows)
 
 ### One-time setup
-1. **Database** - open MySQL Workbench, connect as root and run (choose your own password):
-   ```sql
-   CREATE DATABASE pricepulse CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   CREATE USER 'pricepulse_app'@'localhost' IDENTIFIED BY 'your-password';
-   GRANT ALL PRIVILEGES ON pricepulse.* TO 'pricepulse_app'@'localhost';
-   ```
-   Then select the `pricepulse` schema and run, in this order: `database/schema.sql`, `database/seed.sql`,
-   `database/seed_sample_history.sql` (File > Open SQL Script, then the lightning button). `schema.sql` deletes existing data.
+1. **Database (PostgreSQL on Supabase)** - create a project on supabase.com. In the project open **SQL Editor**,
+   and run, one at a time and in this order, the contents of `database/schema.sql`, `database/seed.sql` and
+   `database/seed_sample_history.sql` (New query > paste > Run). `schema.sql` deletes existing data.
+   It also switches on Row Level Security, so Supabase's public web API cannot read the tables.
 2. **Settings** - copy `server/src/main/resources/application-example.properties` to `application-local.properties`
-   (same folder, never committed) and fill in the database password, a JWT secret (32+ random characters),
-   and an admin email and password (8+ characters with a digit). Environment variables `DB_URL`, `DB_USER`,
-   `DB_PASSWORD`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` work too.
+   (same folder, never committed) and fill in: the Supabase **Session pooler** JDBC address (without the
+   `?user=...&password=...` part, plus `?sslmode=require`), the user `postgres.<project id>`, the database password,
+   a JWT secret (32+ random characters), and an admin email and password (8+ characters with a digit).
+   Environment variables `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` work too.
 3. **VS Code** - install "Extension Pack for Java" and open the `PricePulse` folder.
 
 ### Every time
-1. Make sure the MySQL80 service is running.
+1. Make sure you have internet and the Supabase project is active (a free project pauses after a week
+   without use: open the Supabase dashboard and press **Restore**).
 2. Open `server/src/main/java/com/pricepulse/PricePulseApplication.java` and click **Run** (or `mvn spring-boot:run` in `server/`).
    Wait for `Started PricePulseApplication`.
 3. Dashboard: open **http://localhost:8080/** and sign up or log in.

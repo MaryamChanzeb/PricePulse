@@ -2,6 +2,7 @@
 
 Only real results from real runs. "Actual" is what the run printed. Automated tests are JUnit 5 / Mockito / MockMvc
 (`mvn test`); manual tests were HTTP calls with curl against the running server and MySQL 8.0.46.
+From 30 Nov 2026 the database is PostgreSQL on Supabase; rows before that ran on MySQL 8.0.46.
 On 30 Nov 2026 the test shop and its products were renamed to "Sample Store" and plain product names; the rows below use the new names.
 
 | ID | FR | Type | Input | Expected | Actual | Result | Date |
@@ -77,4 +78,6 @@ On 30 Nov 2026 the test shop and its products were renamed to "Sample Store" and
 | T70 | FR-11 (changed) | JUnit ObservationServiceTest | First price from outfitters.com.pk (unknown store); price from a store the admin disabled | Unknown store added as supported and price accepted; disabled store refused | Store "outfitters.com.pk" created, ACCEPTED; disabled store 422 "This store is not supported" | Pass | 30 Nov 2026 |
 | T71 | FR-07 (any shop) | Headless Chrome, real shop, real GenericAdapter | Sapphire product page (no structured product data; hidden h1; instalment price "Rs. 1,760" and "shop the look" prices on the page) | Visible main price read, other prices ignored | First run: no price found (hidden h1). After fix: price 4590 (page Rs.4,590), title "Straight Shirt 3PCCRSV9142S Sapphire PK"; Limelight, Outfitters, ChaseValue and the sale item unchanged | Pass after fix | 30 Nov 2026 |
 | T72 | FR-08 | Headless Chrome, real shop | Sapphire category page with many prices and no buy button | Not treated as a product page | isProductPage false, nothing would be sent | Pass | 30 Nov 2026 |
+| T73 | NFR-02, SDS 5 | PostgreSQL (same engine as Supabase), local copy | Run schema.sql, seed.sql, seed_sample_history.sql twice | No errors; 3 stores, 5 products, 48 observations; Row Level Security on all 7 tables | As expected, also on the second run; no time in the future; RLS on all 7 | Pass | 30 Nov 2026 |
+| T74 | FR-15 to FR-21, FR-39 | Server against PostgreSQL + curl | Server start with ddl-auto=validate; the 5 Sample Store prices; watchlist; admin summary; history | Entities match tables; 5 verdict types; queries work | Started; admin created; GENUINE, INFLATED_ORIGINAL, PRICE_HIKE_BEFORE_SALE, PERPETUAL_SALE, NOT_ENOUGH_DATA; watch armed; summary and history (12 accepted) returned | Pass | 30 Nov 2026 |
 | T46 | FR-27 | curl | Another shopper deletes my watch item; then I delete it | Refused; then deleted | 404 "Watch item not found"; then 204 | Pass | 27 Nov 2026 |
