@@ -10,7 +10,7 @@ Instructor: Engr. Saad Mazhar Khan
 - Zahra Latif (09-131242-092)
 
 ## What it does
-- Reads the price on a shop's product page (Daraz built in; any other shop after you turn it on in the popup) and shows a verdict next to the price: **Genuine Deal**, **Inflated Discount** (inflated "was" price, or price raised before the sale), **Permanent Sale**, or **Not enough data yet**.
+- Reads the price on a shop's product page (Daraz built in; any other shop after you turn it on in the popup) and shows a verdict next to the price: **Genuine Deal**, **Inflated Discount** (inflated "was" price, or price raised before the sale), **Permanent Sale**, or, for a new product, **Early Tracking** (progress towards 3 checks over 7 days, a low-confidence first look at the discount, prices at other stores, and a one-click **Watch Price & Track**).
 - Keeps a shared price history built from what shoppers see, with checks against wrong prices (more than 60% change is held for an admin).
 - Lets shoppers watch products with a target price and sends **one** alert per price drop, live on the dashboard and as a number on the extension icon.
 
@@ -59,6 +59,8 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
    and run, one at a time and in this order, the contents of `database/schema.sql`, `database/seed.sql` and
    `database/seed_sample_history.sql` (New query > paste > Run). `schema.sql` deletes existing data.
    It also switches on Row Level Security, so Supabase's public web API cannot read the tables.
+   Optional: also run `database/seed-data.sql` (safe to run again; it only adds missing rows). It adds a second
+   test store, "Sample Store 2", so comparing stores and the early check work at once.
 2. **Settings** - copy `server/src/main/resources/application-example.properties` to `application-local.properties`
    (same folder, never committed) and fill in: the Supabase **Session pooler** JDBC address (without the
    `?user=...&password=...` part, plus `?sslmode=require`), the user `postgres.<project id>`, the database password,
@@ -82,7 +84,10 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 |-------|---------------------|
 | http://localhost:8080/sample-store/ | List of 5 Sample Store products |
 | Open each Sample Store product with the extension logged in | Badge under the price: green Genuine Deal, red Inflated Discount (2 pages), amber Permanent Sale, grey Not enough data yet |
-| A real Daraz product page | Grey "Not enough data yet" on the first visit (no history yet) |
+| A real Daraz product page | "Early Tracking 1/3 checks" on the first visit (no history yet), with a first, low-confidence look at the discount |
+| Sample Store **Bluetooth Speaker Mini** (after `seed-data.sql`) | Orange "Early Tracking": discount looks suspicious, "1 of 3 checks • Day 1 of 7", "Also at Sample Store 2: Rs 3,099" |
+| Sample Store **Power Bank 10000mAh** (after `seed-data.sql`) | Green "Early Tracking": discount looks fair so far |
+| Click **Watch Price & Track** on the badge or in the popup | "Watching - alert at ..." (target 5% below the price); one more alert when the product has enough history |
 | Any other shop's product page: popup > This page > **Turn on for this site** (or **Turn on for all shops**) > Allow | Badge under the price within a few seconds; pages that build the price late are waited for (up to 8 s) |
 | Popup on a product page | Verdict, "Last 30 days" lowest / highest with a trend line, and "Other stores" with the same product's price |
 | Extension popup on a product page > Watch with a target above the price | "Watching..." and the product on http://localhost:8080/dashboard.html |

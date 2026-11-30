@@ -26,5 +26,6 @@ public record RuleConfig(
         int perpetualRatioPercent,      // FR-18: 80
         int medianDays,                 // FR-21: 30
         int watchlistLimit,             // FR-26: 20
-        int alertDropPercent) {         // SDS Figure 4: 20
+        int alertDropPercent,           // SDS Figure 4: 20
+        int earlyLargeClaimPercent) {   // cold start: a claimed discount this large looks suspicious (50)
 }

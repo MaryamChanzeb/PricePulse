@@ -9,6 +9,7 @@ import com.pricepulse.exception.WatchLimitExceededException;
 import com.pricepulse.model.Product;
 import com.pricepulse.model.Shopper;
 import com.pricepulse.model.Store;
+import com.pricepulse.model.Verdict;
 import com.pricepulse.model.WatchItem;
 import com.pricepulse.repository.DiscountVerdictRepository;
 import com.pricepulse.repository.PriceObservationRepository;
@@ -164,5 +165,18 @@ class WatchlistServiceTest {
         assertThat(service.checkAlerts(watch, rs("8000"), rs("7900"))).isZero();
         verify(notificationService, never()).create(any(), any(), any());
         assertThat(item.isAlertArmed()).isTrue();
+    }
+
+    // ---------- cold start: "Watch Price & Track" ----------
+
+    @Test
+    void everyWatcherIsToldWhenEnoughHistoryArrives() {
+        WatchItem saras = new WatchItem(sara, watch, rs("5000"));
+        WatchItem alis = new WatchItem(TestUsers.shopper(2L, "ali@mail.pk"), watch, rs("4000"));
+        when(watchItemRepository.findByProduct(watch)).thenReturn(List.of(saras, alis));
+
+        assertThat(service.notifyHistoryReady(watch, Verdict.INFLATED_ORIGINAL)).isEqualTo(2);
+        verify(notificationService).create(eq(sara), eq(watch),
+                eq("Price Pulse now has enough price history for Smart Watch X2. Verdict: Inflated Discount."));
     }
 }

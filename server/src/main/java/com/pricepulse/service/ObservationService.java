@@ -12,6 +12,7 @@ import com.pricepulse.model.PriceObservation;
 import com.pricepulse.model.Product;
 import com.pricepulse.model.Store;
 import com.pricepulse.model.User;
+import com.pricepulse.model.Verdict;
 import com.pricepulse.repository.DiscountVerdictRepository;
 import com.pricepulse.repository.PriceObservationRepository;
 import com.pricepulse.repository.ProductRepository;
@@ -47,12 +48,13 @@ public class ObservationService {
     private final DiscountVerdictRepository verdictRepository;
     private final DiscountAnalysisService discountAnalysisService;
     private final WatchlistService watchlistService;
+    private final ProductService productService;
     private final RuleConfig rules;
 
     public ObservationService(UserRepository userRepository, StoreRepository storeRepository,
                               ProductRepository productRepository, PriceObservationRepository observationRepository,
                               DiscountVerdictRepository verdictRepository, DiscountAnalysisService discountAnalysisService,
-                              WatchlistService watchlistService, RuleConfig rules) {
+                              WatchlistService watchlistService, ProductService productService, RuleConfig rules) {
         this.userRepository = userRepository;
         this.storeRepository = storeRepository;
         this.productRepository = productRepository;
@@ -60,6 +62,7 @@ public class ObservationService {
         this.verdictRepository = verdictRepository;
         this.discountAnalysisService = discountAnalysisService;
         this.watchlistService = watchlistService;
+        this.productService = productService;
         this.rules = rules;
     }
 
@@ -82,7 +85,7 @@ public class ObservationService {
             return new ObservationResponse(recent.get().getId(), product.getId(), product.getTitle(),
                     recent.get().getStatus(), true,
                     "You already recorded this product in the last " + rules.duplicateWindowHours() + " hours",
-                    latestVerdict(product));
+                    productService.withEarlyTracking(latestVerdict(product), product));
         }
 
         BigDecimal previousPrice = observationRepository
@@ -99,15 +102,19 @@ public class ObservationService {
         if (!saved.isAccepted()) {
             return new ObservationResponse(saved.getId(), product.getId(), product.getTitle(), saved.getStatus(), false,
                     "This price changed by more than " + rules.flagChangePercent() + "% and is held for review",
-                    latestVerdict(product));
+                    productService.withEarlyTracking(latestVerdict(product), product));
         }
         // Only an accepted observation may update the product's title, link and image (bug B5):
         // a suspicious, flagged request must not be able to rename a product for everybody.
         product.refreshDetails(input.title(), input.url(), input.imageUrl());
+        boolean wasStillTracking = latestVerdict(product).verdict() == Verdict.NOT_ENOUGH_DATA;
         VerdictResponse verdict = VerdictResponse.from(discountAnalysisService.analyse(saved));
         watchlistService.checkAlerts(product, previousPrice, saved.getPrice());
+        if (wasStillTracking && verdict.verdict() != Verdict.NOT_ENOUGH_DATA) {
+            watchlistService.notifyHistoryReady(product, verdict.verdict()); // "Watch Price & Track": history is ready
+        }
         return new ObservationResponse(saved.getId(), product.getId(), product.getTitle(), saved.getStatus(), false,
-                "Price recorded", verdict);
+                "Price recorded", productService.withEarlyTracking(verdict, product));
     }
 
     // ---------- validation (FR-07, FR-10) ----------

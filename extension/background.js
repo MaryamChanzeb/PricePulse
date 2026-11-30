@@ -231,6 +231,38 @@ async function handleWatch(message) {
   });
 }
 
+// "Watch Price & Track": one click from the badge or the popup. Watches the product with a target 5% below the
+// current price. The shopper then gets one alert when the price drops to the target (or 20% at once), and one
+// when Price Pulse has collected enough history for a real verdict.
+const WATCH_TRACK_BELOW_PERCENT = 5;
+
+async function handleWatchTrack(message) {
+  if (!message.productId) {
+    return failure('invalid', 'Open a product page first.');
+  }
+  let price = Number(message.price);
+  if (!Number.isFinite(price) || price <= 0) {
+    // The popup may not know the price: use the latest accepted price of the product.
+    const history = await apiRequest('/products/' + encodeURIComponent(message.productId) + '/history?days=30', { auth: true });
+    if (!history.ok) {
+      return history;
+    }
+    const points = (history.data && history.data.points) || [];
+    price = points.length > 0 ? Number(points[points.length - 1].price) : NaN;
+  }
+  if (!Number.isFinite(price) || price <= 0) {
+    return failure('invalid', 'No price has been recorded for this product yet.');
+  }
+  const target = Math.max(1, Math.floor(price * (100 - WATCH_TRACK_BELOW_PERCENT) / 100));
+  const reply = await apiRequest('/watchlist', {
+    method: 'POST', auth: true, body: { productId: message.productId, targetPrice: target }
+  });
+  if (reply.ok) {
+    return success({ item: reply.data, targetPrice: target });
+  }
+  return reply;
+}
+
 // Popup "This page": last 30 days of accepted prices and the same product at other stores.
 async function handleGetProductInsights(message) {
   if (!message.productId) {
@@ -507,6 +539,7 @@ const HANDLERS = {
   GET_PAGE_VERDICT: handleGetPageVerdict,
   GET_PRODUCT_INSIGHTS: handleGetProductInsights,
   WATCH: handleWatch,
+  WATCH_TRACK: handleWatchTrack,
   GET_WATCHLIST: handleGetWatchlist,
   REMOVE_WATCH: handleRemoveWatch,
   GET_NOTIFICATIONS: handleGetNotifications,

@@ -105,6 +105,21 @@
     document.getElementById('verdict-real').textContent = verdict.realDiscountPct !== null
       ? 'Real discount: ' + PP.percent(verdict.realDiscountPct) + ' (vs 30 day median).' : '';
     document.getElementById('verdict-reason').textContent = verdict.reason;
+    const early = verdict.verdict === 'NOT_ENOUGH_DATA' ? verdict.earlyTracking : null;
+    if (early) {
+      // Cold start: early, LOW-confidence look while the history is still short
+      const looks = { LOOKS_SUSPICIOUS: 'discount looks suspicious', LOOKS_FAIR: 'discount looks fair so far',
+        NO_DISCOUNT_CLAIMED: 'no discount claimed' };
+      document.getElementById('verdict-word').textContent = 'EARLY TRACKING: ' + early.checks + '/' +
+        early.checksNeeded + ' CHECKS - ' + (looks[early.assessment] || '').toUpperCase();
+      document.getElementById('verdict-real').textContent = early.progress + ' (confidence: Low)';
+      let text = early.reason;
+      if (early.cheapestElsewhere) {
+        text += ' Lowest at another store: ' + early.cheapestElsewhere.storeName + ', ' +
+          PP.rupees(early.cheapestElsewhere.latestPrice) + '.';
+      }
+      document.getElementById('verdict-reason').textContent = text;
+    }
   }
 
   // ---------- alert target ----------

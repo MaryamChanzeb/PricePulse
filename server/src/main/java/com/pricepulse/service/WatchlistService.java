@@ -128,6 +128,31 @@ public class WatchlistService {
         return sent;
     }
 
+    /**
+     * Cold start ("Watch Price & Track"): the product has just collected enough history for its first real verdict,
+     * so everyone watching it gets one notification saying so. Called once, by ObservationService, at that moment.
+     * @return the number of notifications sent
+     */
+    @Transactional
+    public int notifyHistoryReady(Product product, Verdict verdict) {
+        int sent = 0;
+        for (WatchItem item : watchItemRepository.findByProduct(product)) {
+            notificationService.create(item.getUser(), product, "Price Pulse now has enough price history for "
+                    + product.getTitle() + ". Verdict: " + verdictWords(verdict) + ".");
+            sent++;
+        }
+        return sent;
+    }
+
+    static String verdictWords(Verdict verdict) {
+        return switch (verdict) {
+            case GENUINE -> "Genuine Deal";
+            case INFLATED_ORIGINAL, PRICE_HIKE_BEFORE_SALE -> "Inflated Discount";
+            case PERPETUAL_SALE -> "Permanent Sale";
+            case NOT_ENOUGH_DATA -> "Not enough data yet";
+        };
+    }
+
     private WatchItemResponse toResponse(WatchItem item) {
         Product product = item.getProduct();
         BigDecimal currentPrice = observationRepository

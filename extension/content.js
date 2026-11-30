@@ -29,7 +29,11 @@
     PRICE_HIKE_BEFORE_SALE: { label: 'Inflated Discount',    background: '#FEE2E2', text: '#991B1B', border: '#DC2626' },
     PERPETUAL_SALE:         { label: 'Permanent Sale',       background: '#FEF3C7', text: '#92400E', border: '#F59E0B' },
     NOT_ENOUGH_DATA:        { label: 'Tracking started - not enough history yet', background: '#E5E7EB', text: '#374151', border: '#9CA3AF' },
-    INFO:                   { label: '',                     background: '#F0FDFA', text: '#115E59', border: '#0F766E' }
+    // Cold start (fewer than 3 checks or 7 days): an early, LOW-confidence look at the discount
+    EARLY_SUSPICIOUS:       { label: 'Early Tracking',       background: '#FFEDD5', text: '#9A3412', border: '#EA580C' },
+    EARLY_FAIR:             { label: 'Early Tracking',       background: '#ECFDF5', text: '#065F46', border: '#10B981' },
+    EARLY_NEUTRAL:          { label: 'Early Tracking',       background: '#F3F4F6', text: '#374151', border: '#9CA3AF' },
+    INFO:                  { label: '',                     background: '#F0FDFA', text: '#115E59', border: '#0F766E' }
   };
 
   let badgeHost = null;
@@ -113,7 +117,8 @@
   }
 
   // style: a key of BADGE_STYLES; heading and lines: plain text (set with textContent, never innerHTML).
-  function showBadge(adapter, styleKey, heading, lines) {
+  // action (optional): { label, run } - a button; run(button) is called on click.
+  function showBadge(adapter, styleKey, heading, lines, action) {
     removeBadge();
     const style = BADGE_STYLES[styleKey] || BADGE_STYLES.INFO;
 
@@ -128,6 +133,10 @@
       'font:14px/1.4 "Segoe UI",Arial,sans-serif;}' +
       '.pp-head{display:block;font-weight:700;margin-bottom:4px;}' +
       '.pp-line{display:block;margin-top:2px;}' +
+      '.pp-action{all:initial;display:inline-block;margin-top:8px;padding:6px 12px;border-radius:6px;cursor:pointer;' +
+      'background:#0F766E;color:#FFFFFF;font:600 13px/1.3 "Segoe UI",Arial,sans-serif;}' +
+      '.pp-action:focus-visible{outline:2px solid #134E4A;outline-offset:2px;}' +
+      '.pp-action:disabled{cursor:default;opacity:.85;}' +
       '.pp-floating{position:fixed;top:16px;right:16px;z-index:2147483647;box-shadow:0 4px 16px rgba(0,0,0,.2);}';
     shadow.appendChild(css);
 
@@ -147,6 +156,18 @@
       span.textContent = line;
       box.appendChild(span);
     }
+    if (action) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pp-action';
+      button.textContent = action.label;
+      button.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation(); // the shop's own click handlers must not see this click
+        action.run(button);
+      });
+      box.appendChild(button);
+    }
     shadow.appendChild(box);
 
     const priceElement = adapter.getPriceElement();
@@ -165,7 +186,53 @@
     return Math.round(Number(value)) + '%';
   }
 
-  function showVerdict(adapter, verdict) {
+  function money(currency, value) {
+    const amount = Number(value).toLocaleString('en-PK', { maximumFractionDigits: 2 });
+    return (!currency || currency === 'PKR' ? 'Rs ' : currency + ' ') + amount;
+  }
+
+  const EARLY_WORDS = {
+    LOOKS_SUSPICIOUS:    { style: 'EARLY_SUSPICIOUS', words: 'Discount looks suspicious' },
+    LOOKS_FAIR:          { style: 'EARLY_FAIR',       words: 'Discount looks fair so far' },
+    NO_DISCOUNT_CLAIMED: { style: 'EARLY_NEUTRAL',    words: 'No discount claimed on this page' }
+  };
+
+  // Cold start: a new product gets progress, an early LOW-confidence check, other stores and a one-click watch.
+  function showEarlyTracking(adapter, early, page) {
+    const info = EARLY_WORDS[early.assessment] || EARLY_WORDS.NO_DISCOUNT_CLAIMED;
+    const lines = [info.words + ' (confidence: Low)', early.progress, early.reason];
+    const other = early.cheapestElsewhere;
+    if (other) {
+      const cheaper = Number(other.latestPrice) < Number(page.price);
+      let text = (cheaper ? 'Cheaper at ' : 'Also at ') + other.storeName + ': ' + money(other.currency, other.latestPrice);
+      if (early.otherStoreCount > 1) {
+        text += ' (+' + (early.otherStoreCount - 1) + ' more store' + (early.otherStoreCount > 2 ? 's' : '') + ')';
+      }
+      lines.push(text);
+    }
+    const heading = 'PRICE PULSE: Early Tracking ' + early.checks + '/' + early.checksNeeded + ' checks';
+    showBadge(adapter, info.style, heading, lines, {
+      label: 'Watch Price & Track',
+      run: async (button) => {
+        button.disabled = true;
+        button.textContent = 'Adding...';
+        const reply = await sendToBackground({ type: 'WATCH_TRACK', productId: page.productId, price: page.price });
+        if (reply.ok) {
+          button.textContent = 'Watching - alert at ' + money('PKR', reply.data.targetPrice) + ' or when history is ready';
+        } else {
+          button.textContent = reply.message || 'Could not add to the watchlist';
+          button.disabled = /already/i.test(reply.message || ''); // "Already in your watchlist": nothing to retry
+        }
+      }
+    });
+  }
+
+  // page: { productId, price } of this page, for the one-click watch.
+  function showVerdict(adapter, verdict, page) {
+    if (verdict.verdict === 'NOT_ENOUGH_DATA' && verdict.earlyTracking) {
+      showEarlyTracking(adapter, verdict.earlyTracking, page);
+      return;
+    }
     const style = BADGE_STYLES[verdict.verdict] ? verdict.verdict : 'NOT_ENOUGH_DATA';
     const real = percentText(verdict.realDiscountPct);
     const claimed = percentText(verdict.claimedDiscountPct);
@@ -215,7 +282,7 @@
 
       const reply = await sendToBackground({ type: 'OBSERVE', observation: reading.data });
       if (reply.ok && reply.data && reply.data.verdict) {
-        showVerdict(adapter, reply.data.verdict);
+        showVerdict(adapter, reply.data.verdict, { productId: reply.data.productId, price: reading.data.price });
       } else if (reply.error === 'auth') {
         showBadge(adapter, 'INFO', 'PRICE PULSE', ['Log in to Price Pulse (toolbar icon) to see if this discount is real.']); // FR-09
       } else if (reply.error === 'invalid') {

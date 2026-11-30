@@ -62,6 +62,7 @@ class ObservationServiceTest {
     @Mock private DiscountVerdictRepository verdictRepository;
     @Mock private DiscountAnalysisService discountAnalysisService;
     @Mock private WatchlistService watchlistService;
+    @Mock private ProductService productService;
 
     private ObservationService service;
     private Shopper sara;
@@ -71,7 +72,10 @@ class ObservationServiceTest {
     @BeforeEach
     void setUp() {
         service = new ObservationService(userRepository, storeRepository, productRepository,
-                observationRepository, verdictRepository, discountAnalysisService, watchlistService, TestRules.defaults());
+                observationRepository, verdictRepository, discountAnalysisService, watchlistService, productService,
+                TestRules.defaults());
+        // the cold-start details are tested in ProductEarlyTrackingTest; here the verdict passes through unchanged
+        when(productService.withEarlyTracking(any(), any())).thenAnswer(call -> call.getArgument(0));
         sara = TestUsers.shopper(1L, "sara@mail.pk");
         daraz = new Store("Daraz", "daraz.pk", "PKR", true);
         watch = new Product(daraz, "123", "Smart Watch X2", DARAZ_URL, null);
@@ -122,6 +126,26 @@ class ObservationServiceTest {
 
         service.record(1L, request("100", null));                // -98%: flagged, no alerts
         verify(watchlistService, times(1)).checkAlerts(any(), any(), any());
+    }
+
+    @Test
+    void watchersAreToldOnceWhenTheFirstRealVerdictArrives() {
+        service.record(1L, request("5999", null)); // no verdict before -> GENUINE now: history is ready
+        verify(watchlistService).notifyHistoryReady(watch, Verdict.GENUINE);
+
+        DiscountVerdict earlier = new DiscountVerdict(watch,
+                new PriceObservation(watch, sara, new BigDecimal("5999"), null, false, Instant.now()),
+                Verdict.GENUINE, null, null, "test");
+        when(verdictRepository.findFirstByProductOrderByCreatedAtDesc(watch)).thenReturn(Optional.of(earlier));
+        lastAcceptedPriceIs("5999");
+        service.record(1L, request("5899", null)); // GENUINE -> GENUINE: no second "history ready" message
+        verify(watchlistService, times(1)).notifyHistoryReady(any(), any());
+    }
+
+    @Test
+    void responseVerdictGoesThroughTheEarlyTrackingStep() {
+        service.record(1L, request("5999", null));
+        verify(productService).withEarlyTracking(any(), eq(watch));
     }
 
     @ParameterizedTest

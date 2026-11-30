@@ -139,6 +139,10 @@ main { padding: 12px 14px; }
 .pp-verdict-inflated  { background: var(--pp-inflated-bg);  color: var(--pp-inflated-text);  border-color: #DC2626; }
 .pp-verdict-perpetual { background: var(--pp-perpetual-bg); color: var(--pp-perpetual-text); border-color: #F59E0B; }
 .pp-verdict-nodata    { background: var(--pp-nodata-bg);    color: var(--pp-nodata-text);    border-color: #9CA3AF; }
+/* Cold start: early, LOW-confidence look (same colours as the badge on the page) */
+.pp-verdict-early-suspicious { background: #FFEDD5; color: #9A3412; border-color: #EA580C; }
+.pp-verdict-early-fair       { background: #ECFDF5; color: #065F46; border-color: #10B981; }
+.pp-watch-track { margin-top: 10px; }
 
 /* Watchlist and alert lists */
 .pp-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }

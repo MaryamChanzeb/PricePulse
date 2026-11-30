@@ -1,6 +1,7 @@
 package com.pricepulse.service;
 
 import com.pricepulse.dto.ComparisonResponse;
+import com.pricepulse.dto.EarlyTrackingResponse;
 import com.pricepulse.dto.ProductHistoryResponse;
 import com.pricepulse.dto.VerdictResponse;
 import com.pricepulse.exception.ProductNotFoundException;
@@ -8,12 +9,18 @@ import com.pricepulse.exception.ValidationException;
 import com.pricepulse.model.ObservationStatus;
 import com.pricepulse.model.PriceObservation;
 import com.pricepulse.model.Product;
+import com.pricepulse.model.Verdict;
 import com.pricepulse.repository.DiscountVerdictRepository;
 import com.pricepulse.repository.PriceObservationRepository;
 import com.pricepulse.repository.ProductRepository;
+import com.pricepulse.rules.EarlyDiscountCheck;
+import com.pricepulse.rules.EarlyFinding;
+import com.pricepulse.rules.PricePoint;
+import com.pricepulse.rules.RuleConfig;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -40,20 +47,64 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final PriceObservationRepository observationRepository;
     private final DiscountVerdictRepository verdictRepository;
+    private final EarlyDiscountCheck earlyCheck;
+    private final RuleConfig config;
 
     public ProductService(ProductRepository productRepository, PriceObservationRepository observationRepository,
-                          DiscountVerdictRepository verdictRepository) {
+                          DiscountVerdictRepository verdictRepository, EarlyDiscountCheck earlyCheck, RuleConfig config) {
         this.productRepository = productRepository;
         this.observationRepository = observationRepository;
         this.verdictRepository = verdictRepository;
+        this.earlyCheck = earlyCheck;
+        this.config = config;
     }
 
     /** GET /api/products/{id}/verdict */
     public VerdictResponse latestVerdict(Long productId) {
         Product product = find(productId);
-        return verdictRepository.findFirstByProductOrderByCreatedAtDesc(product)
+        VerdictResponse latest = verdictRepository.findFirstByProductOrderByCreatedAtDesc(product)
                 .map(VerdictResponse::from)
                 .orElse(VerdictResponse.notAnalysedYet(product.getId()));
+        return withEarlyTracking(latest, product);
+    }
+
+    /**
+     * Cold start: a NOT_ENOUGH_DATA verdict gets the tracking progress, a LOW-confidence early check of the claimed
+     * discount (EarlyDiscountCheck) and the cheapest other store, so a new product is not a dead end.
+     * Any other verdict, or a product with no accepted price yet, is returned unchanged.
+     */
+    @Transactional
+    public VerdictResponse withEarlyTracking(VerdictResponse verdict, Product product) {
+        if (verdict == null || verdict.verdict() != Verdict.NOT_ENOUGH_DATA) {
+            return verdict;
+        }
+        List<PriceObservation> accepted = observationRepository
+                .findByProductAndStatusOrderByObservedAtDesc(product, ObservationStatus.ACCEPTED);
+        if (accepted.isEmpty()) {
+            return verdict;
+        }
+        PricePoint snapshot = PricePoint.from(accepted.get(0)); // newest first: the price that was just seen
+        List<PricePoint> earlier = new ArrayList<>();
+        for (PriceObservation each : accepted.subList(1, accepted.size())) {
+            earlier.add(PricePoint.from(each));
+        }
+        List<ComparisonResponse> others = compare(product);
+        List<BigDecimal> otherPrices = new ArrayList<>();
+        for (ComparisonResponse other : others) {
+            otherPrices.add(other.latestPrice());
+        }
+        EarlyFinding finding = earlyCheck.evaluate(earlier, snapshot, otherPrices);
+
+        Instant oldest = accepted.get(accepted.size() - 1).getObservedAt();
+        long daysSinceFirst = Math.max(0, Duration.between(oldest, Instant.now()).toDays());
+        int checksNeeded = config.minObservations();
+        int daysNeeded = config.minHistoryDays();
+        int checks = Math.min(accepted.size(), checksNeeded);
+        int day = (int) Math.min(daysSinceFirst + 1, daysNeeded);
+        String progress = checks + " of " + checksNeeded + " checks • Day " + day + " of " + daysNeeded;
+
+        return verdict.withEarlyTracking(new EarlyTrackingResponse("LOW", checks, checksNeeded, day, daysNeeded,
+                progress, finding.assessment(), finding.reason(), others.size(), others.isEmpty() ? null : others.get(0)));
     }
 
     /** GET /api/products/{id}/history?days=30 or 90 (FR-34: accepted observations only). */
@@ -88,7 +139,10 @@ public class ProductService {
      * two titles match when at least half of all their different words are shared (Jaccard similarity).
      */
     public List<ComparisonResponse> compare(Long productId) {
-        Product product = find(productId);
+        return compare(find(productId));
+    }
+
+    private List<ComparisonResponse> compare(Product product) {
         Set<String> words = normalisedWords(product.getTitle());
         if (words.isEmpty()) {
             return List.of();

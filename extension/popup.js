@@ -16,6 +16,13 @@ const VERDICTS = {
   NOT_ENOUGH_DATA:        { label: 'Tracking started - not enough history yet', css: 'pp-verdict-nodata' }
 };
 
+// Cold start: early, LOW-confidence look at the discount while history is short.
+const EARLY = {
+  LOOKS_SUSPICIOUS:    { words: 'Discount looks suspicious',        css: 'pp-verdict-early-suspicious' },
+  LOOKS_FAIR:          { words: 'Discount looks fair so far',       css: 'pp-verdict-early-fair' },
+  NO_DISCOUNT_CLAIMED: { words: 'No discount claimed on this page', css: 'pp-verdict-nodata' }
+};
+
 let currentProductId = null;
 
 function byId(id) {
@@ -262,6 +269,21 @@ async function loadPageVerdict() {
   }
   byId('verdict-numbers').textContent = parts.join(' | ');
   byId('verdict-reason').textContent = verdict.reason || '';
+
+  const early = verdict.verdict === 'NOT_ENOUGH_DATA' ? verdict.earlyTracking : null;
+  if (early) {
+    const look = EARLY[early.assessment] || EARLY.NO_DISCOUNT_CLAIMED;
+    box.className = 'pp-verdict ' + look.css;
+    box.textContent = 'Early Tracking: ' + early.checks + '/' + early.checksNeeded + ' checks';
+    parts.unshift(look.words + ' (confidence: Low)');
+    parts.push(early.progress);
+    byId('verdict-numbers').textContent = parts.join(' | ');
+    byId('verdict-reason').textContent = early.reason;
+  }
+  const watchTrack = byId('btn-watch-track');
+  watchTrack.hidden = !early;
+  watchTrack.disabled = false;
+  watchTrack.textContent = 'Watch Price & Track';
   byId('watch-result').hidden = true;
   loadInsights(result.productId, result.verdict);
 }
@@ -475,6 +497,28 @@ async function onWatchSubmit(event) {
   }
 }
 
+// Cold start: one click watches the product (target 5% below the current price, set by background.js).
+async function onWatchTrack() {
+  if (!currentProductId) {
+    showError('Open a product page first.');
+    return;
+  }
+  hideError();
+  const button = byId('btn-watch-track');
+  button.disabled = true;
+  const reply = await sendToBackground({ type: 'WATCH_TRACK', productId: currentProductId });
+  if (reply.ok) {
+    const result = byId('watch-result');
+    result.textContent = 'Watching. You will get one alert when the price is at or below ' +
+      rupees(reply.data.targetPrice) + ', and one when Price Pulse has enough history for a real verdict.';
+    result.hidden = false;
+    button.hidden = true;
+  } else {
+    button.disabled = false;
+    handleFailure(reply); // e.g. "Already in your watchlist"
+  }
+}
+
 // ---------- watchlist (short version of the dashboard, FR-33) ----------
 
 async function loadWatchlist() {
@@ -607,6 +651,7 @@ document.addEventListener('DOMContentLoaded', () => {
   byId('form-login').addEventListener('submit', onLoginSubmit);
   byId('form-signup').addEventListener('submit', onSignupSubmit);
   byId('form-watch').addEventListener('submit', onWatchSubmit);
+  byId('btn-watch-track').addEventListener('click', onWatchTrack);
   byId('tab-page').addEventListener('click', () => showPanel('page'));
   byId('tab-watchlist').addEventListener('click', () => showPanel('watchlist'));
   byId('tab-alerts').addEventListener('click', () => showPanel('alerts'));
