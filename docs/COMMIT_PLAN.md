@@ -84,10 +84,10 @@ git add database/schema.sql
 git commit -m "Add MySQL schema with seven tables, foreign keys, unique keys and indexes" -m "Co-authored-by: Claude <noreply@anthropic.com>"
 
 git add database/seed.sql
-git commit -m "Add store seed data for Daraz, demo store and disabled example store" -m "Co-authored-by: Claude <noreply@anthropic.com>"
+git commit -m "Add store seed data for Daraz, sample store and disabled example store" -m "Co-authored-by: Claude <noreply@anthropic.com>"
 
-git add database/seed_demo_history.sql
-git commit -m "Add labelled demo price history for all five verdict types" -m "Co-authored-by: Claude <noreply@anthropic.com>"
+git add database/seed_sample_history.sql
+git commit -m "Add labelled sample price history for all five verdict types" -m "Co-authored-by: Claude <noreply@anthropic.com>"
 
 git push -u origin feature/database-scripts-zahra
 ```
@@ -259,7 +259,7 @@ git push -u origin feature/discount-rules-zahra
 ```
 Pull request: "Discount rules and verdicts (Z5)". Reviewer: Maryam - she should read the three rule classes and check them against SDS 4.2.
 
-### Slice M3 - store adapters and demo store (runs: Maryam, reviews: Zahra)
+### Slice M3 - store adapters and sample store (runs: Maryam, reviews: Zahra)
 FR-07, FR-08, NFR-03; SDS 3.4. Before committing DarazAdapter: open a real Daraz page, check the selectors in
 DevTools (F12) and save the page into extension/test-pages/ (see the note at the top of DarazAdapter.js).
 
@@ -275,12 +275,12 @@ git add extension/adapters/DarazAdapter.js
 git commit -m "Add DarazAdapter reading structured data first and visible price elements second" -m "Co-authored-by: Claude <noreply@anthropic.com>"
 
 git rm server/src/main/resources/static/.gitkeep
-git add server/src/main/resources/static/demo-store server/src/main/java/com/pricepulse/config/WebConfig.java extension/adapters/DemoStoreAdapter.js
-git commit -m "Add labelled demo store pages and DemoStoreAdapter for the class demonstration" -m "Co-authored-by: Claude <noreply@anthropic.com>"
+git add server/src/main/resources/static/sample-store server/src/main/java/com/pricepulse/config/WebConfig.java extension/adapters/SampleStoreAdapter.js
+git commit -m "Add labelled sample store pages and SampleStoreAdapter" -m "Co-authored-by: Claude <noreply@anthropic.com>"
 
 git push -u origin feature/store-adapters-maryam
 ```
-Pull request: "Store adapters and demo store (M3)". Reviewer: Zahra.
+Pull request: "Store adapters and sample store (M3)". Reviewer: Zahra.
 
 ### Slice M4 - content script and verdict badge (runs: Maryam, reviews: Zahra)
 FR-07, FR-08, FR-09, FR-22, FR-42.
@@ -297,7 +297,7 @@ git add extension/content.js extension/manifest.json
 git commit -m "Add content script that reads the product and draws the verdict badge in a shadow DOM" -m "Co-authored-by: Claude <noreply@anthropic.com>"
 
 git add docs/test-table.md docs/CONTRIBUTIONS.md docs/COMMIT_PLAN.md
-git commit -m "Record browser test results for the demo store badges"
+git commit -m "Record browser test results for the sample store badges"
 
 git push -u origin feature/content-badge-maryam
 ```
@@ -377,3 +377,103 @@ git commit -m "Record popup browser test results and hidden bubble bug B4"
 git push -u origin feature/popup-watchlist-maryam
 ```
 Pull request: "Popup verdict, watchlist and alerts (M5)". Reviewer: Zahra.
+
+> 27 Nov 2026: Z6, Z7 and M5 were committed directly to `main` by Maryam (2bc152a and earlier).
+
+### Slices M6-M8 - web dashboard (runs: Maryam)
+FR-30, FR-32 to FR-35; SDS 9, wireframe Screens 1-3.
+
+```powershell
+git config --local user.name "Maryam Chanzeb"; git config --local user.email "maryam786034@gmail.com"
+
+git add server/src/main/resources/static/css/theme.css server/src/main/resources/static/js/api.js
+git commit -m "Add dashboard theme and shared API helper with readable error messages"
+
+git add server/src/main/resources/static/index.html server/src/main/resources/static/login.html server/src/main/resources/static/js/login.js
+git commit -m "Add login and sign up page for the web dashboard"
+
+git add server/src/main/resources/static/dashboard.html server/src/main/resources/static/js/dashboard.js
+git commit -m "Add shopper dashboard with watchlist cards and verdict colours"
+
+git add server/src/main/resources/static/js/notifications.js
+git commit -m "Add live notification bell reading the Server-Sent Events stream"
+
+git add server/src/main/resources/static/product.html server/src/main/resources/static/js/product.js
+git commit -m "Add product page with 30 and 90 day price chart, verdict and alert target"
+
+git add README.md docs PROGRESS_LOG.md
+git commit -m "Add run instructions, workflow and dashboard test results"
+
+git push origin main
+```
+
+> The M6-M8 commands above were not run yet; they are included in the 29 Nov plan below.
+
+## 30 Nov 2026 - what was committed, and Zahra's two commits
+
+Committed to `main` on 30 Nov as Maryam (1a4812d, 10c27fe, 87e7037, c5958b7, e1d20f1 and the documents commit):
+fixes and Spring Boot 3.5.16, web dashboard, admin page, Sample Store rename, any-shop extension.
+
+**Zahra commits these two herself**, under her own GitHub account, so the history shows her work (Z8 refactoring and
+Z9 admin API). Main builds and runs before and after them.
+
+```powershell
+cd C:\Users\User\Documents\PricePulse
+git pull
+git config --local user.name "Zahra Latif"
+git config --local user.email "<the email on Zahra's GitHub account>"
+
+git add docs/refactoring-before.md docs/refactoring.md server/src/main/java/com/pricepulse/service/ObservationService.java server/src/main/java/com/pricepulse/controller/ObservationController.java server/src/test/java/com/pricepulse/service/ObservationServiceTest.java server/src/test/java/com/pricepulse/controller/ObservationControllerTest.java
+git commit -m "Refactor observation endpoint: move validation and rules into ObservationService"
+
+git add server/src/main/java/com/pricepulse/repository server/src/main/java/com/pricepulse/exception/DuplicateStoreException.java server/src/main/java/com/pricepulse/dto server/src/main/java/com/pricepulse/service/AdminService.java server/src/main/java/com/pricepulse/controller/AdminController.java server/src/test/java/com/pricepulse/service/AdminServiceTest.java
+git commit -m "Add admin API for flagged prices, supported stores and summary counts"
+
+git push origin main
+git config --local user.name "Maryam Chanzeb"
+git config --local user.email "maryam786034@gmail.com"
+```
+
+## 29 Nov 2026 - dashboard, problem fixes, refactoring (Z8), admin (Z9, M9) (superseded by the 30 Nov section above)
+
+Each commit compiles on its own. Zahra's commits are made with HER name and GitHub email.
+
+```powershell
+cd C:\Users\User\Documents\PricePulse
+
+# ---------- Maryam ----------
+git config --local user.name "Maryam Chanzeb"; git config --local user.email "maryam786034@gmail.com"
+
+git add server/pom.xml server/src/main/java/com/pricepulse/config/WebConfig.java server/src/main/java/com/pricepulse/security/JwtAuthenticationFilter.java server/src/main/java/com/pricepulse/controller/ProductController.java server/src/main/java/com/pricepulse/rules/PreSaleHikeRule.java
+git commit -m "Update Spring Boot to 3.5.16 and fix null-safety warnings shown by VS Code"
+
+git add server/src/main/resources/static/css/theme.css server/src/main/resources/static/js/api.js server/src/main/resources/static/index.html server/src/main/resources/static/login.html server/src/main/resources/static/js/login.js
+git commit -m "Add dashboard theme, API helper and login page"
+
+git add server/src/main/resources/static/dashboard.html server/src/main/resources/static/js/dashboard.js server/src/main/resources/static/js/notifications.js
+git commit -m "Add shopper dashboard with watchlist cards and live notification bell"
+
+git add server/src/main/resources/static/product.html server/src/main/resources/static/js/product.js
+git commit -m "Add product page with 30 and 90 day price chart, verdict and alert target"
+
+# ---------- Zahra ----------
+git config --local user.name "Zahra Latif"; git config --local user.email "<Zahra's GitHub email>"
+
+git add docs/refactoring-before.md docs/refactoring.md server/src/main/java/com/pricepulse/service/ObservationService.java server/src/main/java/com/pricepulse/controller/ObservationController.java server/src/test/java/com/pricepulse/service/ObservationServiceTest.java server/src/test/java/com/pricepulse/controller/ObservationControllerTest.java
+git commit -m "Refactor observation endpoint: move validation and rules into ObservationService"
+
+git add server/src/main/java/com/pricepulse/repository server/src/main/java/com/pricepulse/exception/DuplicateStoreException.java server/src/main/java/com/pricepulse/dto/AdminSummaryResponse.java server/src/main/java/com/pricepulse/dto/DecisionRequest.java server/src/main/java/com/pricepulse/dto/FlaggedObservationResponse.java server/src/main/java/com/pricepulse/dto/StoreRequest.java server/src/main/java/com/pricepulse/dto/StoreResponse.java server/src/main/java/com/pricepulse/dto/StoreStatusRequest.java server/src/main/java/com/pricepulse/service/AdminService.java server/src/main/java/com/pricepulse/controller/AdminController.java server/src/test/java/com/pricepulse/service/AdminServiceTest.java
+git commit -m "Add admin API for flagged prices, supported stores and summary counts"
+
+# ---------- Maryam ----------
+git config --local user.name "Maryam Chanzeb"; git config --local user.email "maryam786034@gmail.com"
+
+git add server/src/main/resources/static/admin.html server/src/main/resources/static/js/admin.js
+git commit -m "Add admin panel page for flagged prices, stores and summary"
+
+git add README.md PROGRESS_LOG.md docs
+git commit -m "Update README, test table, bug log and progress log for dashboard and admin"
+
+git status
+git push origin main
+```
