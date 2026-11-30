@@ -4,7 +4,7 @@ import org.springframework.http.HttpStatus;
 
 /**
  * A user tried something their role may not do (FR-06). The SDS calls this AccessDeniedException;
- * it is renamed because Spring Security already has a class with that name (see docs/CHANGES.md).
+ * it is renamed because Spring Security already has a class with that name.
  */
 public class RoleAccessDeniedException extends ApiException {
 

@@ -22,7 +22,7 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 - `server/` Spring Boot application: `controller`, `service`, `repository`, `model`, `rules`, `exception`, `security`, `config`, `dto`; the dashboard and the Sample Store test pages are in `src/main/resources/static/`
 - `extension/` Chrome extension: `manifest.json`, `background.js`, `content.js`, `adapters/`, `popup.*`
 - `database/` `schema.sql`, `seed.sql`, `seed_sample_history.sql` (labelled SAMPLE DATA for the Sample Store)
-- `docs/` proposal, SRS, SDS, wireframes, test table, bug log, refactoring, changes, contributions
+- `docs/` proposal, SRS, SDS, wireframes, test table, refactoring
 
 ## How it works (workflow)
 
@@ -94,9 +94,9 @@ Note: the same account visiting the same product again within 6 hours is ignored
 so use a second account (for example a second Chrome profile) to trigger an alert.
 
 ## Documents
-- Requirements and design: `docs/` (SRS, SDS, wireframes), changes since then: `docs/CHANGES.md`
-- Test table: `docs/test-table.md` - bug log: `docs/bug-log.md` - refactoring: `docs/refactoring-before.md`
-- Who did what: `docs/CONTRIBUTIONS.md` and `PROGRESS_LOG.md`
+- Proposal, requirements, design and wireframes: `docs/` (PDF files)
+- Test table: `docs/test-table.md` - refactoring before and after: `docs/refactoring-before.md`, `docs/refactoring.md`
+- Weekly progress: `PROGRESS_LOG.md`
 
 ## Screenshots
 (To be added.)
