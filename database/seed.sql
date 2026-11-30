@@ -7,5 +7,5 @@
 
 INSERT INTO stores (name, domain, currency, is_supported) VALUES
     ('Daraz',                                 'daraz.pk',       'PKR', TRUE),
-    ('Demo Store (class demonstration only)', 'localhost:8080', 'PKR', TRUE),
+    ('Sample Store (test pages)',             'localhost:8080', 'PKR', TRUE),
     ('Example store',                         'example.pk',     'PKR', FALSE);

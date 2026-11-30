@@ -28,7 +28,7 @@ CREATE TABLE users (
 );
 
 -- Supported stores. An Admin can switch a store off with is_supported (FR-38).
--- domain is the page host without "www." (plus ":port" for local demo pages), e.g. daraz.pk
+-- domain is the page host without "www." (plus ":port" for local test pages), e.g. daraz.pk
 CREATE TABLE stores (
     id           BIGINT       NOT NULL AUTO_INCREMENT,
     name         VARCHAR(100) NOT NULL,

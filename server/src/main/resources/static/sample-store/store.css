@@ -1,7 +1,7 @@
-/* Demo Store - a fake shop for the class demonstration only. Not a real store. */
+/* Sample Store - test pages for Price Pulse with labelled SAMPLE DATA. Not a real shop. */
 * { box-sizing: border-box; }
 body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #212121; background: #F5F5F5; }
-.demo-banner { background: #374151; color: #FFFFFF; text-align: center; padding: 6px 10px; font-size: 13px; }
+.sample-banner { background: #374151; color: #FFFFFF; text-align: center; padding: 6px 10px; font-size: 13px; }
 .shop-header { background: #4F46E5; color: #FFFFFF; padding: 14px 20px; font-size: 22px; font-weight: 700; }
 .shop-header a { color: #FFFFFF; text-decoration: none; }
 .product { max-width: 960px; margin: 20px auto; background: #FFFFFF; padding: 20px; display: flex; gap: 24px; flex-wrap: wrap; }
