@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Price Pulse</title>
+</head>
+<body>
+  <p>Opening Price Pulse&hellip; <a href="login.html">Log in</a></p>
+  <script src="js/api.js"></script>
+  <script>
+    // Logged in? Go to this user's dashboard (User.getDashboardPath() from the server). Otherwise to login.
+    (function () {
+      var current = PP.session();
+      window.location.replace(current.token && current.user ? (current.user.dashboardPath || 'dashboard.html') : 'login.html');
+    })();
+  </script>
+</body>
+</html>
