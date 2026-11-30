@@ -313,6 +313,7 @@ async function handleRefreshBadge() {
 
 const SITES_KEY = 'enabledSites';
 const SITE_SCRIPT_ID = 'price-pulse-sites';
+const ALL_SHOPS = 'https://*/*'; // "Turn on for all shops": every https page; only product pages are ever sent
 const CONTENT_FILES = ['adapters/BaseAdapter.js', 'adapters/DarazAdapter.js', 'adapters/SampleStoreAdapter.js',
   'adapters/GenericAdapter.js', 'content.js'];
 
@@ -359,9 +360,46 @@ async function registerSiteScripts() {
   }
   if (allowed.length > 0) {
     await chrome.scripting.registerContentScripts([{
-      id: SITE_SCRIPT_ID, matches: allowed, js: CONTENT_FILES, runAt: 'document_idle', persistAcrossSessions: true
+      id: SITE_SCRIPT_ID,
+      matches: allowed.includes(ALL_SHOPS) ? [ALL_SHOPS] : allowed,
+      excludeMatches: ['https://www.daraz.pk/*'], // Daraz already has its built-in script (manifest.json)
+      js: CONTENT_FILES, runAt: 'document_idle', persistAcrossSessions: true
     }]);
   }
+}
+
+async function allShopsOn() {
+  const sites = await readEnabledSites();
+  return sites.includes(ALL_SHOPS) && await chrome.permissions.contains({ origins: [ALL_SHOPS] });
+}
+
+// Called by the popup after Chrome granted "all websites".
+async function handleEnableAllShops(message) {
+  if (!(await chrome.permissions.contains({ origins: [ALL_SHOPS] }))) {
+    return failure('invalid', 'Permission for all shops was not given.');
+  }
+  const sites = await readEnabledSites();
+  if (!sites.includes(ALL_SHOPS)) {
+    sites.push(ALL_SHOPS);
+    await chrome.storage.local.set({ [SITES_KEY]: sites });
+  }
+  await registerSiteScripts();
+  if (message.tabId !== undefined && message.tabId !== null && message.url && sitePattern(message.url) &&
+      message.url.startsWith('https://') && !isBuiltInSite(message.url)) {
+    const [check] = await chrome.scripting.executeScript({ target: { tabId: message.tabId }, func: () => window.__pricePulseLoaded === true });
+    if (!check || check.result !== true) {
+      await chrome.scripting.executeScript({ target: { tabId: message.tabId }, files: CONTENT_FILES });
+    }
+  }
+  return success({ allShops: true });
+}
+
+async function handleDisableAllShops() {
+  const sites = (await readEnabledSites()).filter((site) => site !== ALL_SHOPS);
+  await chrome.storage.local.set({ [SITES_KEY]: sites });
+  await chrome.permissions.remove({ origins: [ALL_SHOPS] });
+  await registerSiteScripts();
+  return success({ allShops: false });
 }
 
 async function handleGetSiteStatus(message) {
@@ -373,8 +411,11 @@ async function handleGetSiteStatus(message) {
     return success({ supportedPage: false });
   }
   const sites = await readEnabledSites();
-  const enabled = sites.includes(pattern) && await chrome.permissions.contains({ origins: [pattern] });
-  return success({ supportedPage: true, pattern: pattern, host: new URL(message.url).hostname, enabled: enabled });
+  const allShops = await allShopsOn();
+  const siteOn = sites.includes(pattern) && await chrome.permissions.contains({ origins: [pattern] });
+  const enabled = siteOn || (allShops && message.url.startsWith('https://'));
+  return success({ supportedPage: true, pattern: pattern, host: new URL(message.url).hostname,
+    enabled: enabled, allShops: allShops });
 }
 
 // Called by the popup AFTER Chrome granted permission for the site (the popup asks, because only a click may ask).
@@ -449,7 +490,9 @@ const HANDLERS = {
   REFRESH_BADGE: handleRefreshBadge,
   GET_SITE_STATUS: handleGetSiteStatus,
   ENABLE_SITE: handleEnableSite,
-  DISABLE_SITE: handleDisableSite
+  DISABLE_SITE: handleDisableSite,
+  ENABLE_ALL_SHOPS: handleEnableAllShops,
+  DISABLE_ALL_SHOPS: handleDisableAllShops
 };
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

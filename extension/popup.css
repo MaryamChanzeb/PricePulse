@@ -154,6 +154,9 @@ main { padding: 12px 14px; }
 .pp-unread { font-weight: 600; }
 .pp-small-button { margin-top: 4px; background: none; border: 1px solid var(--pp-teal); color: var(--pp-teal); border-radius: 4px; font-size: 12px; padding: 2px 8px; cursor: pointer; }
 
+.pp-all-shops { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--pp-border); }
+.pp-all-shops .pp-hint { margin-top: 6px; }
+
 .pp-error {
   margin: 10px 0 0;
   padding: 8px;

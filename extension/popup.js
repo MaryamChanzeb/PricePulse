@@ -275,6 +275,8 @@ async function showSiteState() {
   on.hidden = true;
   off.hidden = true;
   hint.hidden = true;
+  byId('all-shops-box').hidden = true;
+  byId('btn-all-off').hidden = true;
   siteState = null;
   if (!currentTab || !currentTab.url) {
     message.textContent = "Open a shop's product page to see its verdict.";
@@ -291,14 +293,46 @@ async function showSiteState() {
   } else if (!siteState.supportedPage) {
     message.textContent = "Open a shop's product page to see its verdict.";
   } else if (siteState.enabled) {
-    message.textContent = 'Price Pulse is on for ' + siteState.host + '. Open a product page here. ' +
-      'If no badge appears, this page does not share its product details.';
-    off.hidden = false;
+    message.textContent = 'Price Pulse is on for ' + (siteState.allShops ? 'all shops' : siteState.host) +
+      '. Open a product page here. If no badge appears, Price Pulse could not find one clear price on this page.';
+    off.hidden = siteState.allShops; // a single site cannot be turned off while "all shops" is on
   } else {
     message.textContent = 'Price Pulse is off for ' + siteState.host + '. Turn it on to check discounts on this shop.';
     on.hidden = false;
     hint.hidden = false;
   }
+  byId('all-shops-box').hidden = !!siteState.allShops || siteState.builtIn || !siteState.supportedPage;
+  byId('btn-all-off').hidden = !siteState.allShops;
+}
+
+// "Turn on for all shops": one Chrome question for all https websites.
+function onAllShopsOn() {
+  const tab = currentTab;
+  chrome.permissions.request({ origins: ['https://*/*'] }, async (granted) => {
+    if (chrome.runtime.lastError || !granted) {
+      showError('Price Pulse was not turned on for all shops: permission was not given.');
+      return;
+    }
+    const reply = await sendToBackground({ type: 'ENABLE_ALL_SHOPS', url: tab ? tab.url : null, tabId: tab ? tab.id : null });
+    if (!reply.ok) {
+      showError(reply.message);
+      return;
+    }
+    byId('site-message').textContent = 'Turned on for all shops. Checking this page...';
+    byId('all-shops-box').hidden = true;
+    byId('btn-site-on').hidden = true;
+    byId('site-hint').hidden = true;
+    setTimeout(loadPageVerdict, 3000);
+  });
+}
+
+async function onAllShopsOff() {
+  const reply = await sendToBackground({ type: 'DISABLE_ALL_SHOPS' });
+  if (!reply.ok) {
+    showError(reply.message);
+    return;
+  }
+  await showSiteState();
 }
 
 // Must ask Chrome straight away inside the click (Chrome only shows the question after a user action).
@@ -500,6 +534,8 @@ document.addEventListener('DOMContentLoaded', () => {
   byId('tab-alerts').addEventListener('click', () => showPanel('alerts'));
   byId('btn-site-on').addEventListener('click', onSiteOn);
   byId('btn-site-off').addEventListener('click', onSiteOff);
+  byId('btn-all-on').addEventListener('click', onAllShopsOn);
+  byId('btn-all-off').addEventListener('click', onAllShopsOff);
   linkShowPassword('login-show-password', 'login-password');
   linkShowPassword('signup-show-password', 'signup-password');
   init();

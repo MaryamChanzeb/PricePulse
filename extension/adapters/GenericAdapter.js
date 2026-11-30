@@ -72,8 +72,86 @@ class GenericAdapter extends BaseAdapter {
         return value;
       }
     }
-    return BaseAdapter.parsePrice(this.meta('meta[property="product:price:amount"]') ||
+    const fromMeta = BaseAdapter.parsePrice(this.meta('meta[property="product:price:amount"]') ||
       this.meta('meta[property="og:price:amount"]'));
+    if (fromMeta) {
+      return fromMeta;
+    }
+    // 4. Last fallback for shops that publish no product data (for example Sapphire): the visible price.
+    const visible = this.visibleMainPrice();
+    return visible ? BaseAdapter.parsePrice(visible.textContent) : null;
+  }
+
+  // ---------- visible-price fallback ----------
+  // Rules, so that a wrong number is not sent (a wrong price would spoil the shared history):
+  //  - the page must have a product title (h1) AND an "Add to cart / bag / Buy now" button (not a category page);
+  //  - take the FIRST visible element after the title that contains exactly ONE amount with a currency (Rs, PKR, ...);
+  //  - skip instalment prices, "shop the look" / related products, menus, header and footer, and crossed-out prices.
+
+  visibleMainPrice() {
+    if (this.cachedMainPrice !== undefined) {
+      return this.cachedMainPrice;
+    }
+    this.cachedMainPrice = this.findVisibleMainPrice();
+    return this.cachedMainPrice;
+  }
+
+  // Where the product's own section starts: its title. Some shops (for example Sapphire) hide the h1 and show the
+  // name in another element; a hidden h1 still marks the right place in the page, so it is used as the anchor.
+  titleAnchor() {
+    const candidates = this.document.querySelectorAll('h1, [class*="product-name"], [class*="product-title"], ' +
+      '[class*="product__title"], [class*="productName"], [itemprop="name"]');
+    for (const element of candidates) {
+      if (this.isVisible(element) && (element.textContent || '').trim()) {
+        return element;
+      }
+    }
+    return this.document.querySelector('h1');
+  }
+
+  findVisibleMainPrice() {
+    const title = this.titleAnchor();
+    if (!title || !this.hasBuyButton()) {
+      return null;
+    }
+    const skip = 'header, footer, nav, [class*="install"], [class*="baadmay"], [class*="emi"], [class*="related"], ' +
+      '[class*="recommend"], [class*="upsell"], [class*="look"], [class*="carousel"], [class*="slider"], ' +
+      '[class*="minicart"], [class*="mini-cart"], [class*="drawer"], [class*="total"]';
+    const amountPattern = /(?:Rs\.?|PKR|₨|Rupees)\s*\d[\d,]*(?:\.\d+)?/gi;
+    const candidates = this.document.querySelectorAll('[class*="price"], [itemprop="price"], [data-price]');
+    for (const element of candidates) {
+      if (!(title.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+        continue; // before the title: menus, banners
+      }
+      if (!this.isVisible(element) || element.closest(skip) || this.isCrossedOut(element)) {
+        continue;
+      }
+      const text = (element.textContent || '').trim();
+      const amounts = text.match(amountPattern) || [];
+      if (amounts.length === 1 && text.length <= 40) {
+        return element;
+      }
+    }
+    return null;
+  }
+
+  hasBuyButton() {
+    const buttons = this.document.querySelectorAll('button, input[type="submit"], a[role="button"], [class*="add-to-cart"]');
+    for (const button of buttons) {
+      const text = ((button.textContent || '') + ' ' + (button.value || '')).trim();
+      if (/add\s+to\s+(cart|bag|basket)|buy\s+now/i.test(text) && this.isVisible(button)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  isCrossedOut(element) {
+    if (element.closest('del, s, strike')) {
+      return true;
+    }
+    const view = this.document.defaultView;
+    return !!view && /line-through/.test(view.getComputedStyle(element).textDecorationLine || '');
   }
 
   // The crossed-out "was" price. Structured data first (Google's StrikethroughPrice / ListPrice),
@@ -155,6 +233,10 @@ class GenericAdapter extends BaseAdapter {
 
   // The element the badge is drawn after: the visible price.
   getPriceElement() {
+    const main = this.visibleMainPrice();
+    if (main) {
+      return main;
+    }
     for (const selector of ['[itemprop="price"]:not(meta)', '[class*="product"] [class*="price"]', '[class*="price"]']) {
       for (const element of this.document.querySelectorAll(selector)) {
         if (this.isVisible(element)) {
