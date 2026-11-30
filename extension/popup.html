@@ -73,7 +73,12 @@
 
       <!-- FR-22: the same verdict as the badge on the page -->
       <div id="panel-page" role="tabpanel">
-        <p id="page-empty" class="pp-muted">Open a product page on a supported store to see its verdict.</p>
+        <div id="page-empty">
+          <p id="site-message" class="pp-muted">Open a shop's product page to see its verdict.</p>
+          <button type="button" id="btn-site-on" class="pp-btn pp-btn-primary" hidden>Turn on for this site</button>
+          <p id="site-hint" class="pp-hint" hidden>Chrome will ask your permission for this one site only.</p>
+          <button type="button" id="btn-site-off" class="pp-link-button" hidden>Turn off for this site</button>
+        </div>
         <div id="page-verdict" hidden>
           <p id="page-title" class="pp-product"></p>
           <div id="verdict-box" class="pp-verdict"></div>

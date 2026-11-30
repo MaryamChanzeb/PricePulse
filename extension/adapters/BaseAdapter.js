@@ -1,6 +1,6 @@
 // BaseAdapter - parent class of every store adapter (SDS 3.4).
 //
-// Each supported store gets one subclass (DarazAdapter, DemoStoreAdapter) that overrides the "get" methods
+// Each store layout gets one subclass (DarazAdapter, SampleStoreAdapter, GenericAdapter) that overrides the "get" methods
 // for that store's page layout. content.js holds the adapter in a BaseAdapter-typed variable and only calls
 // readObservation(), so it never needs to know which store it is on (polymorphism). A new store = one new class.
 //

@@ -218,23 +218,28 @@ function showPanel(name) {
   }
 }
 
-function activeTabId() {
+// The tab the popup was opened on. "activeTab" lets the popup see its address while it is open.
+function activeTab() {
   return new Promise((resolve) => {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      resolve(tabs && tabs[0] ? tabs[0].id : null);
+      resolve(tabs && tabs[0] ? tabs[0] : null);
     });
   });
 }
 
+let currentTab = null;
+let siteState = null;
+
 // "This page": the verdict content.js got for the current tab (FR-22).
 async function loadPageVerdict() {
-  const tabId = await activeTabId();
-  const reply = await sendToBackground({ type: 'GET_PAGE_VERDICT', tabId: tabId });
+  currentTab = await activeTab();
+  const reply = await sendToBackground({ type: 'GET_PAGE_VERDICT', tabId: currentTab ? currentTab.id : null });
   const result = reply.ok ? reply.data : null;
   if (!result || !result.verdict) {
     currentProductId = null;
     byId('page-empty').hidden = false;
     byId('page-verdict').hidden = true;
+    await showSiteState();
     return;
   }
   currentProductId = result.productId;
@@ -258,6 +263,77 @@ async function loadPageVerdict() {
   byId('verdict-numbers').textContent = parts.join(' | ');
   byId('verdict-reason').textContent = verdict.reason || '';
   byId('watch-result').hidden = true;
+}
+
+// ---------- any shop: turn Price Pulse on or off for the current site ----------
+
+async function showSiteState() {
+  const message = byId('site-message');
+  const on = byId('btn-site-on');
+  const off = byId('btn-site-off');
+  const hint = byId('site-hint');
+  on.hidden = true;
+  off.hidden = true;
+  hint.hidden = true;
+  siteState = null;
+  if (!currentTab || !currentTab.url) {
+    message.textContent = "Open a shop's product page to see its verdict.";
+    return;
+  }
+  const reply = await sendToBackground({ type: 'GET_SITE_STATUS', url: currentTab.url });
+  if (!reply.ok) {
+    message.textContent = reply.message;
+    return;
+  }
+  siteState = reply.data;
+  if (siteState.builtIn) {
+    message.textContent = 'Open a product page on this shop to see its verdict.';
+  } else if (!siteState.supportedPage) {
+    message.textContent = "Open a shop's product page to see its verdict.";
+  } else if (siteState.enabled) {
+    message.textContent = 'Price Pulse is on for ' + siteState.host + '. Open a product page here. ' +
+      'If no badge appears, this page does not share its product details.';
+    off.hidden = false;
+  } else {
+    message.textContent = 'Price Pulse is off for ' + siteState.host + '. Turn it on to check discounts on this shop.';
+    on.hidden = false;
+    hint.hidden = false;
+  }
+}
+
+// Must ask Chrome straight away inside the click (Chrome only shows the question after a user action).
+function onSiteOn() {
+  if (!siteState || !siteState.pattern) {
+    return;
+  }
+  const tab = currentTab;
+  chrome.permissions.request({ origins: [siteState.pattern] }, async (granted) => {
+    if (chrome.runtime.lastError || !granted) {
+      showError('Price Pulse was not turned on: permission was not given.');
+      return;
+    }
+    const reply = await sendToBackground({ type: 'ENABLE_SITE', url: tab.url, tabId: tab.id });
+    if (!reply.ok) {
+      showError(reply.message);
+      return;
+    }
+    byId('site-message').textContent = 'Turned on. Checking this page...';
+    byId('btn-site-on').hidden = true;
+    byId('site-hint').hidden = true;
+    setTimeout(loadPageVerdict, 3000);
+  });
+}
+
+async function onSiteOff() {
+  if (!currentTab) {
+    return;
+  }
+  const reply = await sendToBackground({ type: 'DISABLE_SITE', url: currentTab.url });
+  if (!reply.ok) {
+    showError(reply.message);
+    return;
+  }
+  await showSiteState();
 }
 
 // FR-24: Watch button.
@@ -422,6 +498,8 @@ document.addEventListener('DOMContentLoaded', () => {
   byId('tab-page').addEventListener('click', () => showPanel('page'));
   byId('tab-watchlist').addEventListener('click', () => showPanel('watchlist'));
   byId('tab-alerts').addEventListener('click', () => showPanel('alerts'));
+  byId('btn-site-on').addEventListener('click', onSiteOn);
+  byId('btn-site-off').addEventListener('click', onSiteOff);
   linkShowPassword('login-show-password', 'login-password');
   linkShowPassword('signup-show-password', 'signup-password');
   init();

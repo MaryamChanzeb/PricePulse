@@ -1,10 +1,11 @@
-// DemoStoreAdapter - reads the local DEMO store pages served by the Price Pulse server
-// (http://localhost:8080/demo-store/*.html). Used in class to show every verdict type (SRS 6, "Early data").
+// SampleStoreAdapter - reads the Sample Store pages served by the Price Pulse server
+// (http://localhost:8080/sample-store/*.html). They are test pages with labelled SAMPLE DATA, used to show
+// every verdict type before real price history exists (SRS 6, "Early data").
 // It overrides the same BaseAdapter methods as DarazAdapter, for a different page layout.
 
-class DemoStoreAdapter extends BaseAdapter {
+class SampleStoreAdapter extends BaseAdapter {
   static matches(loc) {
-    return loc.hostname === 'localhost' && loc.port === '8080' && loc.pathname.startsWith('/demo-store/');
+    return loc.hostname === 'localhost' && loc.port === '8080' && loc.pathname.startsWith('/sample-store/');
   }
 
   productRoot() {

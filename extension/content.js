@@ -9,7 +9,14 @@
 (function () {
   'use strict';
 
-  const ADAPTER_CLASSES = [DarazAdapter, DemoStoreAdapter];
+  // The popup can inject this script into a page right after the shopper turns a site on; run only once per page.
+  if (window.__pricePulseLoaded) {
+    return;
+  }
+  window.__pricePulseLoaded = true;
+
+  // Store-specific adapters first; GenericAdapter (standard product data) handles any other shop.
+  const ADAPTER_CLASSES = [DarazAdapter, SampleStoreAdapter, GenericAdapter];
   const READ_ATTEMPTS = 6;          // pages that build the price with JavaScript need a moment
   const READ_INTERVAL_MS = 300;     // 6 x 300 ms stays inside the 2 second goal of FR-22
   const URL_CHECK_MS = 1000;        // some stores change product without reloading the page

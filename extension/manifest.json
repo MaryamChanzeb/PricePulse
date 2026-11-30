@@ -1,13 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Price Pulse",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Tells you if a store discount is real, and alerts you when a watched product reaches your target price.",
 
-  "permissions": ["storage", "alarms"],
+  "permissions": ["storage", "alarms", "activeTab", "scripting"],
 
   "host_permissions": [
     "http://localhost:8080/*"
+  ],
+
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
   ],
 
   "background": {
@@ -18,12 +23,13 @@
     {
       "matches": [
         "https://www.daraz.pk/products/*",
-        "http://localhost:8080/demo-store/*"
+        "http://localhost:8080/sample-store/*"
       ],
       "js": [
         "adapters/BaseAdapter.js",
         "adapters/DarazAdapter.js",
-        "adapters/DemoStoreAdapter.js",
+        "adapters/SampleStoreAdapter.js",
+        "adapters/GenericAdapter.js",
         "content.js"
       ],
       "run_at": "document_idle"

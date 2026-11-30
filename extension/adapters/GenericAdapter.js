@@ -1,0 +1,189 @@
+// GenericAdapter - reads product pages of ANY online shop that publishes standard product data.
+//
+// Most brand websites (Shopify, WooCommerce, Magento and others) describe their product pages for search engines:
+//   1. schema.org "Product" inside <script type="application/ld+json">   (read first)
+//   2. microdata: itemprop="price", itemprop="sku", itemprop="name"
+//   3. Open Graph / product meta tags: product:price:amount, og:title, og:image
+// GenericAdapter reads those, so one class covers many shops. It is used only on sites the shopper
+// turned on in the popup (privacy, NFR-03). Like every adapter it returns null when it is not sure.
+
+class GenericAdapter extends BaseAdapter {
+  // Last in the adapter list: it handles any web page that the store-specific adapters do not.
+  static matches(loc) {
+    return loc.protocol === 'https:' || loc.protocol === 'http:';
+  }
+
+  structured() {
+    if (this.cachedProduct === undefined) {
+      this.cachedProduct = this.readStructuredProduct();
+    }
+    return this.cachedProduct;
+  }
+
+  meta(selector) {
+    const element = this.document.querySelector(selector);
+    return element && element.content ? element.content.trim() : null;
+  }
+
+  // A product page has at least a name and a price we can read.
+  isProductPage() {
+    return this.getTitle() !== null && this.getCurrentPrice() !== null;
+  }
+
+  getSku() {
+    const product = this.structured();
+    if (product) {
+      for (const key of ['sku', 'productID', 'mpn', 'gtin13', 'gtin12', 'gtin14', 'gtin8', 'gtin']) {
+        const value = product[key];
+        if ((typeof value === 'string' && value.trim()) || typeof value === 'number') {
+          return String(value).trim().slice(0, 100);
+        }
+      }
+    }
+    const microdata = this.document.querySelector('[itemprop="sku"]');
+    if (microdata) {
+      const value = (microdata.getAttribute('content') || microdata.textContent || '').trim();
+      if (value) {
+        return value.slice(0, 100);
+      }
+    }
+    // No product code published: the page address identifies the product on this site.
+    const path = this.location.pathname.replace(/\/+$/, '');
+    return path ? ('page:' + path).slice(0, 100) : null;
+  }
+
+  getTitle() {
+    const product = this.structured();
+    if (product && typeof product.name === 'string' && product.name.trim()) {
+      return product.name.trim();
+    }
+    return this.meta('meta[property="og:title"]') || this.textOf(['[itemprop="name"]', 'h1']);
+  }
+
+  getCurrentPrice() {
+    const fromStructured = BaseAdapter.structuredPrice(this.structured());
+    if (fromStructured) {
+      return fromStructured;
+    }
+    const microdata = this.document.querySelector('[itemprop="price"]');
+    if (microdata) {
+      const value = BaseAdapter.parsePrice(microdata.getAttribute('content') || microdata.textContent);
+      if (value) {
+        return value;
+      }
+    }
+    return BaseAdapter.parsePrice(this.meta('meta[property="product:price:amount"]') ||
+      this.meta('meta[property="og:price:amount"]'));
+  }
+
+  // The crossed-out "was" price. Structured data first (Google's StrikethroughPrice / ListPrice),
+  // then the usual crossed-out elements next to the price.
+  getClaimedOriginalPrice() {
+    const now = this.getCurrentPrice();
+    if (!now) {
+      return null;
+    }
+    const candidates = [];
+    const product = this.structured();
+    const offers = product && product.offers ? (Array.isArray(product.offers) ? product.offers[0] : product.offers) : null;
+    const specs = offers && offers.priceSpecification
+      ? (Array.isArray(offers.priceSpecification) ? offers.priceSpecification : [offers.priceSpecification]) : [];
+    for (const spec of specs) {
+      const type = String(spec.priceType || '');
+      if (/Strikethrough|ListPrice|SRP|MSRP/i.test(type)) {
+        candidates.push(BaseAdapter.parsePrice(spec.price));
+      }
+    }
+    // Only next to THIS product's price: the whole page also has other products' crossed-out prices (bug B6).
+    const area = this.priceArea();
+    const selectors = ['del', 's', '[class*="compare-at"]', '[class*="compare_at"]', '[class*="old-price"]',
+      '[class*="was-price"]', '[class*="price-was"]', '[class*="original-price"]', '[class*="regular-price"]',
+      '[class*="price--compare"]', '[class*="strike"]'];
+    if (area) {
+      for (const selector of selectors) {
+        for (const element of area.querySelectorAll(selector)) {
+          if (this.isVisible(element)) {
+            candidates.push(BaseAdapter.parsePrice(element.textContent));
+            break;
+          }
+        }
+      }
+    }
+    for (const candidate of candidates) {
+      if (candidate && Number(candidate) > Number(now)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  // A small label such as "-20%", "20% OFF" or "Sale" NEXT TO THE PRICE. Searching the whole page found the
+  // shop's "SALE" menu link on a product that was not on sale (bug B6), so only the price area is searched.
+  hasDiscountBadge() {
+    const area = this.priceArea();
+    if (!area) {
+      return false;
+    }
+    const elements = area.querySelectorAll('[class*="sale"], [class*="discount"], [class*="badge"], [class*="saving"]');
+    let checked = 0;
+    for (const element of elements) {
+      if (++checked > 60) {
+        break;
+      }
+      const text = (element.textContent || '').trim();
+      // Shop themes keep a hidden "Sale" badge in every page and only show it during a sale: count visible ones only.
+      if (text.length > 0 && text.length <= 30 && /(\d+\s*%|\bsale\b|\boff\b|\bsave\b)/i.test(text) && this.isVisible(element)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  getImageUrl() {
+    const product = this.structured();
+    if (product && product.image) {
+      const image = Array.isArray(product.image) ? product.image[0] : product.image;
+      if (typeof image === 'string') {
+        return image;
+      }
+      if (image && typeof image.url === 'string') {
+        return image.url;
+      }
+    }
+    return this.meta('meta[property="og:image"]');
+  }
+
+  // The element the badge is drawn after: the visible price.
+  getPriceElement() {
+    for (const selector of ['[itemprop="price"]:not(meta)', '[class*="product"] [class*="price"]', '[class*="price"]']) {
+      for (const element of this.document.querySelectorAll(selector)) {
+        if (this.isVisible(element)) {
+          return element;
+        }
+      }
+    }
+    return null;
+  }
+
+  // The price element and the two levels around it: where the "was" price and the sale label of THIS product sit.
+  priceArea() {
+    const price = this.getPriceElement();
+    if (!price) {
+      return null;
+    }
+    let area = price;
+    for (let level = 0; level < 2 && area.parentElement; level++) {
+      area = area.parentElement;
+    }
+    return area;
+  }
+
+  // Shown on the screen (not display:none, not visibility:hidden)?
+  isVisible(element) {
+    const view = this.document.defaultView;
+    if (!element || element.getClientRects().length === 0 || !view) {
+      return false;
+    }
+    return view.getComputedStyle(element).visibility !== 'hidden';
+  }
+}

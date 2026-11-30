@@ -306,6 +306,133 @@ async function handleRefreshBadge() {
   return refreshUnreadBadge();
 }
 
+// ---------- any shop: sites the shopper turned on ----------
+// Daraz and the Sample Store are built in (manifest.json). For any other shop the shopper presses
+// "Turn on for this site" in the popup; Chrome asks permission for THAT site only, and the reading
+// scripts are then added to it. Nothing runs on sites the shopper did not turn on (FR-08, NFR-03).
+
+const SITES_KEY = 'enabledSites';
+const SITE_SCRIPT_ID = 'price-pulse-sites';
+const CONTENT_FILES = ['adapters/BaseAdapter.js', 'adapters/DarazAdapter.js', 'adapters/SampleStoreAdapter.js',
+  'adapters/GenericAdapter.js', 'content.js'];
+
+// "https://www.outfitters.com.pk/products/x" -> "https://www.outfitters.com.pk/*"
+function sitePattern(pageUrl) {
+  try {
+    const url = new URL(pageUrl);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+      return null;
+    }
+    return url.protocol + '//' + url.hostname + '/*';
+  } catch (notAUrl) {
+    return null;
+  }
+}
+
+function isBuiltInSite(pageUrl) {
+  try {
+    const url = new URL(pageUrl);
+    return url.hostname === 'www.daraz.pk' || url.hostname === 'daraz.pk' ||
+      (url.hostname === 'localhost' && url.port === '8080');
+  } catch (notAUrl) {
+    return false;
+  }
+}
+
+async function readEnabledSites() {
+  const stored = await chrome.storage.local.get(SITES_KEY);
+  return Array.isArray(stored[SITES_KEY]) ? stored[SITES_KEY] : [];
+}
+
+// Registers the reading scripts for every turned-on site that Chrome still has permission for.
+async function registerSiteScripts() {
+  const sites = await readEnabledSites();
+  const allowed = [];
+  for (const pattern of sites) {
+    if (await chrome.permissions.contains({ origins: [pattern] })) {
+      allowed.push(pattern);
+    }
+  }
+  const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [SITE_SCRIPT_ID] });
+  if (existing.length > 0) {
+    await chrome.scripting.unregisterContentScripts({ ids: [SITE_SCRIPT_ID] });
+  }
+  if (allowed.length > 0) {
+    await chrome.scripting.registerContentScripts([{
+      id: SITE_SCRIPT_ID, matches: allowed, js: CONTENT_FILES, runAt: 'document_idle', persistAcrossSessions: true
+    }]);
+  }
+}
+
+async function handleGetSiteStatus(message) {
+  if (isBuiltInSite(message.url)) {
+    return success({ builtIn: true });
+  }
+  const pattern = sitePattern(message.url);
+  if (!pattern) {
+    return success({ supportedPage: false });
+  }
+  const sites = await readEnabledSites();
+  const enabled = sites.includes(pattern) && await chrome.permissions.contains({ origins: [pattern] });
+  return success({ supportedPage: true, pattern: pattern, host: new URL(message.url).hostname, enabled: enabled });
+}
+
+// Called by the popup AFTER Chrome granted permission for the site (the popup asks, because only a click may ask).
+async function handleEnableSite(message) {
+  const pattern = sitePattern(message.url);
+  if (!pattern || !(await chrome.permissions.contains({ origins: [pattern] }))) {
+    return failure('invalid', 'Permission for this site was not given.');
+  }
+  const sites = await readEnabledSites();
+  if (!sites.includes(pattern)) {
+    sites.push(pattern);
+    await chrome.storage.local.set({ [SITES_KEY]: sites });
+  }
+  await registerSiteScripts();
+  // Read the page that is open right now, without a reload.
+  if (message.tabId !== undefined && message.tabId !== null) {
+    const [check] = await chrome.scripting.executeScript({
+      target: { tabId: message.tabId }, func: () => window.__pricePulseLoaded === true
+    });
+    if (!check || check.result !== true) {
+      await chrome.scripting.executeScript({ target: { tabId: message.tabId }, files: CONTENT_FILES });
+    }
+  }
+  return success({ enabled: true });
+}
+
+async function handleDisableSite(message) {
+  const pattern = sitePattern(message.url);
+  if (!pattern) {
+    return failure('invalid', 'This is not a web page.');
+  }
+  const sites = (await readEnabledSites()).filter((site) => site !== pattern);
+  await chrome.storage.local.set({ [SITES_KEY]: sites });
+  await chrome.permissions.remove({ origins: [pattern] });
+  await registerSiteScripts();
+  return success({ enabled: false });
+}
+
+chrome.runtime.onInstalled.addListener(() => { registerSiteScripts(); });
+chrome.permissions.onRemoved.addListener(() => { registerSiteScripts(); });
+
+// Chrome may close the popup while it shows the permission question, so the site is also
+// turned on here, as soon as Chrome reports the new permission.
+chrome.permissions.onAdded.addListener(async (added) => {
+  const sites = await readEnabledSites();
+  let changed = false;
+  for (const origin of added.origins || []) {
+    if (origin !== 'http://localhost:8080/*' && !sites.includes(origin)) {
+      sites.push(origin);
+      changed = true;
+    }
+  }
+  if (changed) {
+    await chrome.storage.local.set({ [SITES_KEY]: sites });
+  }
+  await registerSiteScripts();
+});
+
 const HANDLERS = {
   PING: handlePing,
   GET_SESSION: handleGetSession,
@@ -319,7 +446,10 @@ const HANDLERS = {
   REMOVE_WATCH: handleRemoveWatch,
   GET_NOTIFICATIONS: handleGetNotifications,
   MARK_READ: handleMarkRead,
-  REFRESH_BADGE: handleRefreshBadge
+  REFRESH_BADGE: handleRefreshBadge,
+  GET_SITE_STATUS: handleGetSiteStatus,
+  ENABLE_SITE: handleEnableSite,
+  DISABLE_SITE: handleDisableSite
 };
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
