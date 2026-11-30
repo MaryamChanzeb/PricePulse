@@ -4,20 +4,24 @@ Course requirement: one refactoring with before and after code. This is the **fi
 `POST /api/observations` (slice Z4, file `server/src/main/java/com/pricepulse/controller/ObservationController.java`).
 It works correctly (FR-10 to FR-14, 15 JUnit tests pass) but its structure is deliberately poor.
 
-> Slices Z5 and Z6 add the verdict and the alert check to this same controller method before it is refactored.
-> This file is updated with the final "before" code just before the refactoring in slice Z8.
+> This is the final "before" code, as it was just before the refactoring in slice Z8 (29 Nov 2026):
+> the Z4 version plus the verdict step (Z5) and the watchlist alert step (Z6).
+> The "after" code and the comparison are in `docs/refactoring.md`.
 
 ## Problems (code smells)
 
 | Smell | Where | Why it is a problem |
 |-------|-------|---------------------|
-| Layer violation | The controller holds `UserRepository`, `StoreRepository`, `ProductRepository`, `PriceObservationRepository` | SDS 2.1 and CLAUDE.md: controller -> service -> repository. The web layer now knows the database. |
+| Layer violation | The controller holds `UserRepository`, `StoreRepository`, `ProductRepository`, `PriceObservationRepository` | SDS 2.1: controller -> service -> repository. The web layer now knows the database. |
 | Long method | `submit()` does 8 steps in about 90 lines | One method with many reasons to change; hard to read and to explain. |
 | Business rules in the controller | Price check, duplicate window, outlier rule, product creation | Rules cannot be reused (for example by an admin import) or tested without the web layer. |
 | Transaction in the web layer | `@Transactional` on the controller method | Transactions belong to the service that owns the business operation. |
 | Private helpers that belong elsewhere | `parsePrice`, `domainOf` | Validation and URL handling are not web concerns. |
 
-## The code (Z4 version, plus the verdict step added in Z5)
+## The code (Z4 version, plus the verdict step of Z5 and the alert step of Z6)
+
+The controller's fields: `UserRepository`, `StoreRepository`, `ProductRepository`, `PriceObservationRepository`,
+`DiscountVerdictRepository`, `DiscountAnalysisService`, `WatchlistService`, `RuleConfig` (8 dependencies).
 
 ```java
 @PostMapping
@@ -111,6 +115,9 @@ public ObservationResponse submit(@AuthenticationPrincipal AuthenticatedUser cal
     if (saved.isAccepted()) {
         verdict = VerdictResponse.from(discountAnalysisService.analyse(saved));
         message = "Price recorded";
+        // 10. Watchlist alerts for everyone watching this product (FR-28, FR-29)
+        BigDecimal previousPrice = lastAccepted.map(PriceObservation::getPrice).orElse(null);
+        watchlistService.checkAlerts(product, previousPrice, saved.getPrice());
     } else {
         verdict = latestVerdict(product);
         message = "This price changed by more than " + rules.flagChangePercent() + "% and is held for review";
