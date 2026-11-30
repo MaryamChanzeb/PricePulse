@@ -5,6 +5,7 @@ import com.pricepulse.model.PriceObservation;
 import com.pricepulse.model.Product;
 import com.pricepulse.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.time.Instant;
 import java.util.List;
@@ -30,4 +31,11 @@ public interface PriceObservationRepository extends JpaRepository<PriceObservati
     List<PriceObservation> findByStatusOrderByObservedAtAsc(ObservationStatus status);
 
     long countByProductAndStatus(Product product, ObservationStatus status);
+
+    /** Flagged prices waiting for the admin. */
+    long countByStatus(ObservationStatus status);
+
+    /** FR-39: rows of [store id, number of observations]. */
+    @Query("select p.store.id, count(o) from PriceObservation o join o.product p group by p.store.id")
+    List<Object[]> countObservationsPerStore();
 }

@@ -2,6 +2,7 @@ package com.pricepulse.repository;
 
 import com.pricepulse.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.Optional;
 
@@ -16,4 +17,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     /** Sign-up check for FR-02. */
     boolean existsByEmail(String email);
+
+    /** Admin summary: number of shopper accounts. Shopper is the subclass entity, so JPQL counts only those rows. */
+    @Query("select count(s) from Shopper s")
+    long countShoppers();
 }
