@@ -90,6 +90,13 @@
           <div id="verdict-box" class="pp-verdict"></div>
           <p id="verdict-numbers" class="pp-numbers"></p>
           <p id="verdict-reason" class="pp-muted"></p>
+          <div id="insights" class="pp-insights" hidden>
+            <p class="pp-section-title">Last 30 days</p>
+            <svg id="trend" class="pp-trend" width="292" height="44" role="img" aria-label="Price trend of the last 30 days"></svg>
+            <p id="insight-summary" class="pp-muted"></p>
+            <p id="compare-title" class="pp-section-title" hidden>Other stores</p>
+            <ul id="compare-list" class="pp-list pp-compare"></ul>
+          </div>
           <form id="form-watch" class="pp-form" novalidate>
             <label for="watch-target">Alert me when the price is at or below (Rs)</label>
             <div class="pp-row">

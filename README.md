@@ -63,7 +63,9 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
    (same folder, never committed) and fill in: the Supabase **Session pooler** JDBC address (without the
    `?user=...&password=...` part, plus `?sslmode=require`), the user `postgres.<project id>`, the database password,
    a JWT secret (32+ random characters), and an admin email and password (8+ characters with a digit).
-   Environment variables `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` work too.
+   Environment variables work too: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`
+   (or the short names `DB_URL`, `DB_USER`, `DB_PASSWORD`), plus `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
+   Secrets are never written in a committed file.
 3. **VS Code** - install "Extension Pack for Java" and open the `PricePulse` folder.
 
 ### Every time
@@ -81,7 +83,8 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 | http://localhost:8080/sample-store/ | List of 5 Sample Store products |
 | Open each Sample Store product with the extension logged in | Badge under the price: green Genuine Deal, red Inflated Discount (2 pages), amber Permanent Sale, grey Not enough data yet |
 | A real Daraz product page | Grey "Not enough data yet" on the first visit (no history yet) |
-| Any other shop's product page: popup > This page > **Turn on for this site** > Allow | Badge under the price, if the shop publishes standard product data; turn it off again from the same tab |
+| Any other shop's product page: popup > This page > **Turn on for this site** (or **Turn on for all shops**) > Allow | Badge under the price within a few seconds; pages that build the price late are waited for (up to 8 s) |
+| Popup on a product page | Verdict, "Last 30 days" lowest / highest with a trend line, and "Other stores" with the same product's price |
 | Extension popup on a product page > Watch with a target above the price | "Watching..." and the product on http://localhost:8080/dashboard.html |
 | A second account records a price at or below your target | Alert pops up on the open dashboard within seconds; icon number within a minute |
 | Log in on http://localhost:8080/ with the ADMIN_EMAIL / ADMIN_PASSWORD account | Admin panel: flagged prices (approve/reject), stores (add, enable, disable), summary |

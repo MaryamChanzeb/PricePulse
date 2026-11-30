@@ -43,6 +43,10 @@ class SampleStoreAdapter extends BaseAdapter {
     return this.document.querySelector('.discount-badge') !== null;
   }
 
+  getCurrency() {
+    return 'PKR';
+  }
+
   getPriceElement() {
     return this.firstElement(['.price-box']);
   }

@@ -1,7 +1,8 @@
 // Price Pulse content script (SDS 3.4). Runs only on the pages listed in manifest.json (FR-08).
 //
 // 1. Pick the adapter for this site (polymorphism: every adapter is used through the BaseAdapter methods).
-// 2. Read the product. If a value is missing, show "Could not read this page" instead of sending a guess.
+// 2. Read the product (waiting with a MutationObserver for pages that build themselves with JavaScript).
+//    If a value is missing, show "Could not read this page" instead of sending a guess.
 // 3. Ask background.js to send the observation (only background.js talks to the server).
 // 4. Draw the verdict badge next to the price (FR-22), inside a Shadow DOM so the store's CSS cannot change it.
 // Every step is wrapped so that a failure only hides the badge and never breaks the store page (SDS 8).
@@ -17,8 +18,8 @@
 
   // Store-specific adapters first; GenericAdapter (standard product data) handles any other shop.
   const ADAPTER_CLASSES = [DarazAdapter, SampleStoreAdapter, GenericAdapter];
-  const READ_ATTEMPTS = 6;          // pages that build the price with JavaScript need a moment
-  const READ_INTERVAL_MS = 300;     // 6 x 300 ms stays inside the 2 second goal of FR-22
+  const READ_WAIT_MS = 8000;        // shops that build the page with JavaScript: wait up to 8 s for the price
+  const READ_SETTLE_MS = 250;       // read again 250 ms after the page stops changing
   const URL_CHECK_MS = 1000;        // some stores change product without reloading the page
 
   // Verdict -> colour and words (SDS 9). The word is always shown with the colour.
@@ -27,17 +28,17 @@
     INFLATED_ORIGINAL:      { label: 'Inflated Discount',    background: '#FEE2E2', text: '#991B1B', border: '#DC2626' },
     PRICE_HIKE_BEFORE_SALE: { label: 'Inflated Discount',    background: '#FEE2E2', text: '#991B1B', border: '#DC2626' },
     PERPETUAL_SALE:         { label: 'Permanent Sale',       background: '#FEF3C7', text: '#92400E', border: '#F59E0B' },
-    NOT_ENOUGH_DATA:        { label: 'Not enough data yet',  background: '#E5E7EB', text: '#374151', border: '#9CA3AF' },
+    NOT_ENOUGH_DATA:        { label: 'Tracking started - not enough history yet', background: '#E5E7EB', text: '#374151', border: '#9CA3AF' },
     INFO:                   { label: '',                     background: '#F0FDFA', text: '#115E59', border: '#0F766E' }
   };
 
   let badgeHost = null;
   let handledUrl = null;
 
-  function pickAdapter() {
+  function pickAdapterClass() {
     for (const AdapterClass of ADAPTER_CLASSES) {
       if (AdapterClass.matches(window.location)) {
-        return new AdapterClass(document, window.location);
+        return AdapterClass;
       }
     }
     return null;
@@ -59,18 +60,47 @@
     });
   }
 
-  function wait(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-  }
-
-  // Tries a few times, because some pages fill in the price after loading.
-  async function readWithRetries(adapter) {
-    let reading = adapter.readObservation();
-    for (let attempt = 1; attempt < READ_ATTEMPTS && !reading.ok; attempt++) {
-      await wait(READ_INTERVAL_MS);
-      reading = adapter.readObservation();
-    }
-    return reading;
+  // Reads at once; if the price is not there yet (pages that build themselves with JavaScript), a
+  // MutationObserver reads again each time the page settles after a change, for at most READ_WAIT_MS.
+  // A new adapter is made for each attempt so no half-loaded value is remembered.
+  function readWhenReady(AdapterClass) {
+    return new Promise((resolve) => {
+      const first = new AdapterClass(document, window.location);
+      const reading = first.isProductPage() ? first.readObservation() : { ok: false, missing: ['product'] };
+      if (reading.ok) {
+        resolve({ adapter: first, reading: reading });
+        return;
+      }
+      let timer = null;
+      let finished = false;
+      const finish = (result) => {
+        if (finished) {
+          return;
+        }
+        finished = true;
+        observer.disconnect();
+        clearTimeout(timer);
+        clearTimeout(giveUp);
+        resolve(result);
+      };
+      const observer = new MutationObserver(() => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const adapter = new AdapterClass(document, window.location);
+          if (adapter.isProductPage()) {
+            const attempt = adapter.readObservation();
+            if (attempt.ok) {
+              finish({ adapter: adapter, reading: attempt });
+            }
+          }
+        }, READ_SETTLE_MS);
+      });
+      observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+      const giveUp = setTimeout(() => {
+        const adapter = new AdapterClass(document, window.location);
+        finish({ adapter: adapter, reading: adapter.isProductPage() ? adapter.readObservation() : { ok: false, missing: ['product'] } });
+      }, READ_WAIT_MS);
+    });
   }
 
   // ---------- badge ----------
@@ -156,16 +186,30 @@
         return;
       }
       handledUrl = window.location.href;
+      const startUrl = handledUrl;
 
-      const adapter = pickAdapter();
-      if (!adapter || !adapter.isProductPage()) {
+      const AdapterClass = pickAdapterClass();
+      if (!AdapterClass) {
+        removeBadge();
+        return;
+      }
+      // A store-specific adapter knows product pages from the address; GenericAdapter has to look at the page.
+      const generic = AdapterClass === GenericAdapter;
+      if (!generic && !new AdapterClass(document, window.location).isProductPage()) {
         removeBadge();
         return; // not a product page: do nothing (FR-08)
       }
 
-      const reading = await readWithRetries(adapter);
+      const { adapter, reading } = await readWhenReady(AdapterClass);
+      if (window.location.href !== startUrl) {
+        return; // the shopper moved to another page while we waited
+      }
       if (!reading.ok) {
-        showBadge(adapter, 'INFO', 'PRICE PULSE', ['Could not read this page.']);
+        if (generic) {
+          removeBadge(); // most pages of a shop are not product pages: stay silent
+        } else {
+          showBadge(adapter, 'INFO', 'PRICE PULSE', ['Could not read this page.']);
+        }
         return;
       }
 

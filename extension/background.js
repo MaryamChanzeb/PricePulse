@@ -191,7 +191,8 @@ async function handleObserve(message, sender) {
       imageUrl: observation.imageUrl,
       price: observation.price,
       claimedOriginalPrice: observation.claimedOriginalPrice,
-      discountBadgeShown: observation.discountBadgeShown === true
+      discountBadgeShown: observation.discountBadgeShown === true,
+      currency: typeof observation.currency === 'string' ? observation.currency : null
     }
   });
   if (reply.ok && sender && sender.tab && sender.tab.id !== undefined) {
@@ -228,6 +229,22 @@ async function handleWatch(message) {
   return apiRequest('/watchlist', {
     method: 'POST', auth: true, body: { productId: message.productId, targetPrice: target }
   });
+}
+
+// Popup "This page": last 30 days of accepted prices and the same product at other stores.
+async function handleGetProductInsights(message) {
+  if (!message.productId) {
+    return failure('invalid', 'No product.');
+  }
+  const id = encodeURIComponent(message.productId);
+  const [history, compare] = await Promise.all([
+    apiRequest('/products/' + id + '/history?days=30', { auth: true }),
+    apiRequest('/products/' + id + '/compare', { auth: true })
+  ]);
+  if (!history.ok) {
+    return history;
+  }
+  return success({ history: history.data, compare: compare.ok ? compare.data : [] });
 }
 
 async function handleGetWatchlist() {
@@ -313,7 +330,8 @@ async function handleRefreshBadge() {
 
 const SITES_KEY = 'enabledSites';
 const SITE_SCRIPT_ID = 'price-pulse-sites';
-const ALL_SHOPS = 'https://*/*'; // "Turn on for all shops": every https page; only product pages are ever sent
+const ALL_SHOPS = 'https://*/*';      // "Turn on for all shops": every web page; only product pages are ever sent
+const ALL_SHOPS_HTTP = 'http://*/*';  // the few shops without https
 const CONTENT_FILES = ['adapters/BaseAdapter.js', 'adapters/DarazAdapter.js', 'adapters/SampleStoreAdapter.js',
   'adapters/GenericAdapter.js', 'content.js'];
 
@@ -361,8 +379,9 @@ async function registerSiteScripts() {
   if (allowed.length > 0) {
     await chrome.scripting.registerContentScripts([{
       id: SITE_SCRIPT_ID,
-      matches: allowed.includes(ALL_SHOPS) ? [ALL_SHOPS] : allowed,
-      excludeMatches: ['https://www.daraz.pk/*'], // Daraz already has its built-in script (manifest.json)
+      matches: allowed.includes(ALL_SHOPS) ? allowed.filter((p) => p === ALL_SHOPS || p === ALL_SHOPS_HTTP) : allowed,
+      // Daraz and the Sample Store already have their built-in script (manifest.json)
+      excludeMatches: ['https://www.daraz.pk/*', 'http://localhost/*'],
       js: CONTENT_FILES, runAt: 'document_idle', persistAcrossSessions: true
     }]);
   }
@@ -379,13 +398,15 @@ async function handleEnableAllShops(message) {
     return failure('invalid', 'Permission for all shops was not given.');
   }
   const sites = await readEnabledSites();
-  if (!sites.includes(ALL_SHOPS)) {
-    sites.push(ALL_SHOPS);
-    await chrome.storage.local.set({ [SITES_KEY]: sites });
+  for (const pattern of [ALL_SHOPS, ALL_SHOPS_HTTP]) {
+    if (!sites.includes(pattern) && await chrome.permissions.contains({ origins: [pattern] })) {
+      sites.push(pattern);
+    }
   }
+  await chrome.storage.local.set({ [SITES_KEY]: sites });
   await registerSiteScripts();
   if (message.tabId !== undefined && message.tabId !== null && message.url && sitePattern(message.url) &&
-      message.url.startsWith('https://') && !isBuiltInSite(message.url)) {
+      !isBuiltInSite(message.url)) {
     const [check] = await chrome.scripting.executeScript({ target: { tabId: message.tabId }, func: () => window.__pricePulseLoaded === true });
     if (!check || check.result !== true) {
       await chrome.scripting.executeScript({ target: { tabId: message.tabId }, files: CONTENT_FILES });
@@ -395,9 +416,9 @@ async function handleEnableAllShops(message) {
 }
 
 async function handleDisableAllShops() {
-  const sites = (await readEnabledSites()).filter((site) => site !== ALL_SHOPS);
+  const sites = (await readEnabledSites()).filter((site) => site !== ALL_SHOPS && site !== ALL_SHOPS_HTTP);
   await chrome.storage.local.set({ [SITES_KEY]: sites });
-  await chrome.permissions.remove({ origins: [ALL_SHOPS] });
+  await chrome.permissions.remove({ origins: [ALL_SHOPS, ALL_SHOPS_HTTP] });
   await registerSiteScripts();
   return success({ allShops: false });
 }
@@ -413,7 +434,9 @@ async function handleGetSiteStatus(message) {
   const sites = await readEnabledSites();
   const allShops = await allShopsOn();
   const siteOn = sites.includes(pattern) && await chrome.permissions.contains({ origins: [pattern] });
-  const enabled = siteOn || (allShops && message.url.startsWith('https://'));
+  const httpAllowed = message.url.startsWith('https://') ||
+    (sites.includes(ALL_SHOPS_HTTP) && await chrome.permissions.contains({ origins: [ALL_SHOPS_HTTP] }));
+  const enabled = siteOn || (allShops && httpAllowed);
   return success({ supportedPage: true, pattern: pattern, host: new URL(message.url).hostname,
     enabled: enabled, allShops: allShops });
 }
@@ -482,6 +505,7 @@ const HANDLERS = {
   LOGOUT: handleLogout,
   OBSERVE: handleObserve,
   GET_PAGE_VERDICT: handleGetPageVerdict,
+  GET_PRODUCT_INSIGHTS: handleGetProductInsights,
   WATCH: handleWatch,
   GET_WATCHLIST: handleGetWatchlist,
   REMOVE_WATCH: handleRemoveWatch,

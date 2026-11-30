@@ -85,7 +85,7 @@ class GenericAdapter extends BaseAdapter {
   // ---------- visible-price fallback ----------
   // Rules, so that a wrong number is not sent (a wrong price would spoil the shared history):
   //  - the page must have a product title (h1) AND an "Add to cart / bag / Buy now" button (not a category page);
-  //  - take the FIRST visible element after the title that contains exactly ONE amount with a currency (Rs, PKR, ...);
+  //  - take the FIRST visible element after the title that contains exactly ONE amount with a currency (Rs, PKR, $, ...);
   //  - skip instalment prices, "shop the look" / related products, menus, header and footer, and crossed-out prices.
 
   visibleMainPrice() {
@@ -117,7 +117,7 @@ class GenericAdapter extends BaseAdapter {
     const skip = 'header, footer, nav, [class*="install"], [class*="baadmay"], [class*="emi"], [class*="related"], ' +
       '[class*="recommend"], [class*="upsell"], [class*="look"], [class*="carousel"], [class*="slider"], ' +
       '[class*="minicart"], [class*="mini-cart"], [class*="drawer"], [class*="total"]';
-    const amountPattern = /(?:Rs\.?|PKR|₨|Rupees)\s*\d[\d,]*(?:\.\d+)?/gi;
+    const amountPattern = /(?:(?:Rs\.?|PKR|₨|Rupees|USD|AED|SAR|INR|EUR|GBP|\$|€|£|₹)\s*\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s*(?:PKR|Rs\.?|USD|AED|SAR))/gi;
     const candidates = this.document.querySelectorAll('[class*="price"], [itemprop="price"], [data-price]');
     for (const element of candidates) {
       if (!(title.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)) {
@@ -186,6 +186,18 @@ class GenericAdapter extends BaseAdapter {
           }
         }
       }
+      // Shops that cross the old price out with CSS (text-decoration: line-through) instead of <del> or <s>.
+      let checked = 0;
+      for (const element of area.querySelectorAll('span, div, p, small, strong, b')) {
+        if (++checked > 150) {
+          break;
+        }
+        const text = (element.textContent || '').trim();
+        if (element.children.length === 0 && text.length <= 30 && /\d/.test(text) &&
+            this.isVisible(element) && this.isCrossedOut(element)) {
+          candidates.push(BaseAdapter.parsePrice(text));
+        }
+      }
     }
     for (const candidate of candidates) {
       if (candidate && Number(candidate) > Number(now)) {
@@ -215,6 +227,19 @@ class GenericAdapter extends BaseAdapter {
       }
     }
     return false;
+  }
+
+  // Same fallback chain as the price: structured data, meta tags, microdata, then the visible price text.
+  getCurrency() {
+    const product = this.structured();
+    const offers = product && product.offers ? (Array.isArray(product.offers) ? product.offers[0] : product.offers) : null;
+    const fromData = (offers && offers.priceCurrency) || this.meta('meta[property="product:price:currency"]') ||
+      this.meta('meta[property="og:price:currency"]') || this.meta('meta[itemprop="priceCurrency"]');
+    if (typeof fromData === 'string' && /^[A-Za-z]{3}$/.test(fromData.trim())) {
+      return fromData.trim().toUpperCase();
+    }
+    const price = this.getPriceElement();
+    return BaseAdapter.detectCurrency(price ? price.textContent : null);
   }
 
   getImageUrl() {

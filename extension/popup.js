@@ -13,7 +13,7 @@ const VERDICTS = {
   INFLATED_ORIGINAL:      { label: 'Inflated Discount',   css: 'pp-verdict-inflated' },
   PRICE_HIKE_BEFORE_SALE: { label: 'Inflated Discount',   css: 'pp-verdict-inflated' },
   PERPETUAL_SALE:         { label: 'Permanent Sale',      css: 'pp-verdict-perpetual' },
-  NOT_ENOUGH_DATA:        { label: 'Not enough data yet', css: 'pp-verdict-nodata' }
+  NOT_ENOUGH_DATA:        { label: 'Tracking started - not enough history yet', css: 'pp-verdict-nodata' }
 };
 
 let currentProductId = null;
@@ -263,6 +263,84 @@ async function loadPageVerdict() {
   byId('verdict-numbers').textContent = parts.join(' | ');
   byId('verdict-reason').textContent = verdict.reason || '';
   byId('watch-result').hidden = true;
+  loadInsights(result.productId, result.verdict);
+}
+
+// ---------- 30-day summary and other stores ----------
+
+async function loadInsights(productId) {
+  const box = byId('insights');
+  box.hidden = true;
+  const reply = await sendToBackground({ type: 'GET_PRODUCT_INSIGHTS', productId: productId });
+  if (!reply.ok) {
+    return; // the verdict is still shown; the extra details are optional
+  }
+  const points = reply.data.history.points || [];
+  const prices = points.map((point) => Number(point.price));
+  drawTrend(prices);
+  if (prices.length === 0) {
+    byId('insight-summary').textContent = 'No accepted prices in the last 30 days yet.';
+  } else {
+    byId('insight-summary').textContent = 'Lowest ' + rupees(Math.min(...prices)) + ' | Highest ' +
+      rupees(Math.max(...prices)) + ' | ' + prices.length + ' price' + (prices.length === 1 ? '' : 's') + ' recorded';
+  }
+
+  const list = byId('compare-list');
+  list.replaceChildren();
+  const others = reply.data.compare || [];
+  byId('compare-title').hidden = others.length === 0;
+  const pagePrice = prices.length > 0 ? prices[prices.length - 1] : null;
+  for (const other of others) {
+    const li = document.createElement('li');
+    const url = safeUrl(other.url);
+    const name = document.createElement(url ? 'a' : 'span');
+    name.className = 'pp-item-title';
+    name.textContent = other.storeName + ': ' + rupees(other.latestPrice);
+    if (url) {
+      name.href = url;
+      name.target = '_blank';
+      name.rel = 'noopener';
+    }
+    li.appendChild(name);
+    if (pagePrice !== null && Number(other.latestPrice) < pagePrice) {
+      const cheaper = document.createElement('span');
+      cheaper.className = 'pp-cheaper';
+      cheaper.textContent = '  cheaper';
+      li.appendChild(cheaper);
+    }
+    const title = document.createElement('div');
+    title.className = 'pp-item-meta';
+    title.textContent = other.title;
+    li.appendChild(title);
+    list.appendChild(li);
+  }
+  box.hidden = false;
+}
+
+// A small line of the 30-day prices (SVG built with DOM methods, no innerHTML).
+function drawTrend(prices) {
+  const svg = byId('trend');
+  svg.replaceChildren();
+  svg.style.display = prices.length < 2 ? 'none' : 'block';
+  if (prices.length < 2) {
+    return;
+  }
+  const width = 292;
+  const height = 44;
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const range = max - min || 1;
+  const coordinates = prices.map((price, index) => {
+    const x = 4 + (index * (width - 8)) / (prices.length - 1);
+    const y = height - 4 - ((price - min) * (height - 8)) / range;
+    return x.toFixed(1) + ',' + y.toFixed(1);
+  });
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  line.setAttribute('points', coordinates.join(' '));
+  line.setAttribute('fill', 'none');
+  line.setAttribute('stroke', '#0F766E');
+  line.setAttribute('stroke-width', '2');
+  svg.appendChild(line);
 }
 
 // ---------- any shop: turn Price Pulse on or off for the current site ----------
@@ -308,7 +386,7 @@ async function showSiteState() {
 // "Turn on for all shops": one Chrome question for all https websites.
 function onAllShopsOn() {
   const tab = currentTab;
-  chrome.permissions.request({ origins: ['https://*/*'] }, async (granted) => {
+  chrome.permissions.request({ origins: ['https://*/*', 'http://*/*'] }, async (granted) => {
     if (chrome.runtime.lastError || !granted) {
       showError('Price Pulse was not turned on for all shops: permission was not given.');
       return;

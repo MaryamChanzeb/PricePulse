@@ -154,6 +154,12 @@ main { padding: 12px 14px; }
 .pp-unread { font-weight: 600; }
 .pp-small-button { margin-top: 4px; background: none; border: 1px solid var(--pp-teal); color: var(--pp-teal); border-radius: 4px; font-size: 12px; padding: 2px 8px; cursor: pointer; }
 
+.pp-insights { margin: 10px 0; padding: 8px 0; border-top: 1px solid var(--pp-border); border-bottom: 1px solid var(--pp-border); }
+.pp-section-title { margin: 6px 0 4px; font-weight: 700; font-size: 12px; text-transform: uppercase; color: var(--pp-teal-dark); }
+.pp-trend { display: block; width: 100%; height: 44px; }
+.pp-compare li { padding: 5px 0; }
+.pp-cheaper { color: #166534; font-weight: 700; }
+
 .pp-all-shops { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--pp-border); }
 .pp-all-shops .pp-hint { margin-top: 6px; }
 

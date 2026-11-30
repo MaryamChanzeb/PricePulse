@@ -84,6 +84,10 @@ class DarazAdapter extends BaseAdapter {
     return meta && meta.content ? meta.content : null;
   }
 
+  getCurrency() {
+    return 'PKR';
+  }
+
   getPriceElement() {
     return this.firstElement(['.pdp-product-price', '.pdp-price_type_normal']);
   }

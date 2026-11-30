@@ -14,7 +14,7 @@ const PP = (function () {
     INFLATED_ORIGINAL:      { label: 'Inflated Discount',   css: 'pp-verdict-inflated' },
     PRICE_HIKE_BEFORE_SALE: { label: 'Inflated Discount',   css: 'pp-verdict-inflated' },
     PERPETUAL_SALE:         { label: 'Permanent Sale',      css: 'pp-verdict-perpetual' },
-    NOT_ENOUGH_DATA:        { label: 'Not enough data yet', css: 'pp-verdict-nodata' }
+    NOT_ENOUGH_DATA:        { label: 'Tracking started - not enough history yet', css: 'pp-verdict-nodata' }
   };
 
   class ApiError extends Error {

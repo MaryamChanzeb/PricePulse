@@ -26,6 +26,7 @@ class BaseAdapter {
   getClaimedOriginalPrice() { return null; } // the crossed-out "was" price, or null
   hasDiscountBadge() { return false; }
   getImageUrl() { return null; }
+  getCurrency() { return null; }             // 3-letter code such as "PKR" or "USD", or null when unsure
   getPriceElement() { return null; }         // where the verdict badge is drawn (next to the price)
 
   // ---- shared logic: the same for every store ----
@@ -57,9 +58,29 @@ class BaseAdapter {
         imageUrl: this.getImageUrl(),
         price: price,
         claimedOriginalPrice: this.getClaimedOriginalPrice(),
-        discountBadgeShown: this.hasDiscountBadge() || this.getClaimedOriginalPrice() !== null
+        discountBadgeShown: this.hasDiscountBadge() || this.getClaimedOriginalPrice() !== null,
+        currency: this.getCurrency()
       }
     };
+  }
+
+  // "Rs. 5,999" -> "PKR", "$12.99" -> "USD", "AED 99" -> "AED"; null when the text shows no currency.
+  static detectCurrency(text) {
+    if (!text) {
+      return null;
+    }
+    const value = String(text);
+    const known = [
+      [/\b(PKR|USD|EUR|GBP|AED|SAR|INR|CAD|AUD)\b/i, null],
+      [/Rs\.?|₨|Rupees/i, 'PKR'], [/\$/, 'USD'], [/€/, 'EUR'], [/£/, 'GBP'], [/₹/, 'INR']
+    ];
+    for (const [pattern, code] of known) {
+      const match = value.match(pattern);
+      if (match) {
+        return code || match[1].toUpperCase();
+      }
+    }
+    return null;
   }
 
   // ---- helpers for subclasses ----
