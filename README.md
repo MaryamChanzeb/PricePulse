@@ -105,4 +105,12 @@ so use a second account (for example a second Chrome profile) to trigger an aler
 - Weekly progress: `PROGRESS_LOG.md`
 
 ## Screenshots
-(To be added.)
+Taken on the Sample Store test pages (SAMPLE DATA) with a local test database.
+
+| | |
+|---|---|
+| ![Genuine Deal badge](docs/screenshots/badge-genuine.png) Genuine Deal | ![Inflated Discount badge](docs/screenshots/badge-inflated.png) Inflated Discount |
+| ![Permanent Sale badge](docs/screenshots/badge-perpetual.png) Permanent Sale | ![Early Tracking badge](docs/screenshots/badge-early.png) Early Tracking on a new product |
+| ![Popup](docs/screenshots/popup.png) Popup: verdict, last 30 days, other stores, Watch | ![Popup offline](docs/screenshots/popup-offline.png) Popup when the server is stopped (FR-42) |
+| ![Dashboard](docs/screenshots/dashboard.png) Dashboard watchlist | ![Product page](docs/screenshots/product.png) Product page: price chart and verdict |
+| ![Admin panel](docs/screenshots/admin.png) Admin: flagged prices, stores, summary | |
