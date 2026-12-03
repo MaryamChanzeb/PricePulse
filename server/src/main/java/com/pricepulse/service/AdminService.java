@@ -1,8 +1,11 @@
 package com.pricepulse.service;
 
 import com.pricepulse.dto.AdminSummaryResponse;
+import com.pricepulse.dto.ArchiveLookupResponse;
+import com.pricepulse.dto.DiscoveryResponse;
 import com.pricepulse.dto.FlaggedObservationResponse;
 import com.pricepulse.dto.StoreResponse;
+import com.pricepulse.dto.TrackerRunResponse;
 import com.pricepulse.exception.DuplicateStoreException;
 import com.pricepulse.exception.NotLoggedInException;
 import com.pricepulse.exception.ProductNotFoundException;
@@ -46,14 +49,22 @@ public class AdminService {
     private final ProductRepository productRepository;
     private final PriceObservationRepository observationRepository;
     private final DiscountVerdictRepository verdictRepository;
+    private final ScheduledPriceTrackerService trackerService;
+    private final ArchiveLookupService archiveLookupService;
+    private final StoreDiscoveryService storeDiscoveryService;
 
     public AdminService(UserRepository userRepository, StoreRepository storeRepository, ProductRepository productRepository,
-                        PriceObservationRepository observationRepository, DiscountVerdictRepository verdictRepository) {
+                        PriceObservationRepository observationRepository, DiscountVerdictRepository verdictRepository,
+                        ScheduledPriceTrackerService trackerService, ArchiveLookupService archiveLookupService,
+                        StoreDiscoveryService storeDiscoveryService) {
         this.userRepository = userRepository;
         this.storeRepository = storeRepository;
         this.productRepository = productRepository;
         this.observationRepository = observationRepository;
         this.verdictRepository = verdictRepository;
+        this.trackerService = trackerService;
+        this.archiveLookupService = archiveLookupService;
+        this.storeDiscoveryService = storeDiscoveryService;
     }
 
     // ---------- flagged prices (FR-36, FR-37) ----------
@@ -70,9 +81,18 @@ public class AdminService {
                     .orElse(null);
             result.add(new FlaggedObservationResponse(observation.getId(), observation.getProduct().getId(),
                     observation.getProduct().getTitle(), observation.getProduct().getStore().getName(),
-                    observation.getUser().getEmail(), observation.getPrice(), lastKnown, observation.getObservedAt()));
+                    submittedBy(observation), observation.getPrice(), lastKnown, observation.getObservedAt()));
         }
         return result;
+    }
+
+    /** The shopper's email, or who collected a price the server found itself. */
+    static String submittedBy(PriceObservation observation) {
+        return switch (observation.getSource()) {
+            case SHOPPER -> observation.getUser().getEmail();
+            case TRACKER -> "Price Pulse tracker";
+            case ARCHIVE -> "Internet Archive copy";
+        };
     }
 
     /**
@@ -188,6 +208,23 @@ public class AdminService {
         }
         return new AdminSummaryResponse(userRepository.countShoppers(),
                 observationRepository.countByStatus(ObservationStatus.FLAGGED), stores);
+    }
+
+    // ---------- automatic tracker (no transaction here: these read other websites, which can take a while) ----------
+
+    public TrackerRunResponse runTracker(Long adminId) {
+        requireReviewer(adminId);
+        return trackerService.runNow();
+    }
+
+    public ArchiveLookupResponse archiveLookup(Long adminId, Long productId) {
+        requireReviewer(adminId);
+        return archiveLookupService.lookup(productId, true);
+    }
+
+    public DiscoveryResponse discover(Long adminId, Long storeId) {
+        requireReviewer(adminId);
+        return storeDiscoveryService.discover(storeId, null);
     }
 
     private User requireReviewer(Long adminId) {

@@ -20,6 +20,7 @@ import com.pricepulse.repository.StoreRepository;
 import com.pricepulse.repository.UserRepository;
 import com.pricepulse.rules.Prices;
 import com.pricepulse.rules.RuleConfig;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,11 +51,14 @@ public class ObservationService {
     private final WatchlistService watchlistService;
     private final ProductService productService;
     private final RuleConfig rules;
+    private final ApplicationEventPublisher events;
 
     public ObservationService(UserRepository userRepository, StoreRepository storeRepository,
                               ProductRepository productRepository, PriceObservationRepository observationRepository,
                               DiscountVerdictRepository verdictRepository, DiscountAnalysisService discountAnalysisService,
-                              WatchlistService watchlistService, ProductService productService, RuleConfig rules) {
+                              WatchlistService watchlistService, ProductService productService, RuleConfig rules,
+                              ApplicationEventPublisher events) {
+        this.events = events;
         this.userRepository = userRepository;
         this.storeRepository = storeRepository;
         this.productRepository = productRepository;
@@ -107,6 +111,11 @@ public class ObservationService {
         // Only an accepted observation may update the product's title, link and image (bug B5):
         // a suspicious, flagged request must not be able to rename a product for everybody.
         product.refreshDetails(input.title(), input.url(), input.imageUrl());
+        if (!product.isArchiveChecked()
+                && observationRepository.countByProductAndStatus(product, ObservationStatus.ACCEPTED) < rules.minObservations()) {
+            // too little history: look for older prices in the Internet Archive, after this answer is saved
+            events.publishEvent(new TrackerEvents.HistoryNeeded(product.getId()));
+        }
         boolean wasStillTracking = latestVerdict(product).verdict() == Verdict.NOT_ENOUGH_DATA;
         VerdictResponse verdict = VerdictResponse.from(discountAnalysisService.analyse(saved));
         watchlistService.checkAlerts(product, previousPrice, saved.getPrice());
@@ -165,7 +174,10 @@ public class ObservationService {
         String domain = domainOf(pageUrl);
         Optional<Store> known = storeRepository.findByDomain(domain);
         if (known.isEmpty()) {
-            return storeRepository.save(new Store(domain, domain, currencyOrDefault(pageCurrency), true));
+            Store added = storeRepository.save(new Store(domain, domain, currencyOrDefault(pageCurrency), true));
+            // a new shop: read more of its products in the background, after this answer is saved
+            events.publishEvent(new TrackerEvents.StoreAdded(added.getId(), pageUrl.trim()));
+            return added;
         }
         if (!known.get().isSupported()) {
             throw new UnsupportedStoreException();
@@ -210,12 +222,8 @@ public class ObservationService {
 
     /** change% > limit  <=>  |new - last| * 100 > last * limit   (exact: no division, no rounding - bug B2) */
     boolean isOutlier(BigDecimal lastAcceptedPrice, BigDecimal newPrice) {
-        if (lastAcceptedPrice == null) {
-            return false; // the first price of a product cannot be compared with anything
-        }
-        BigDecimal changeTimes100 = newPrice.subtract(lastAcceptedPrice).abs().multiply(Prices.HUNDRED);
-        BigDecimal limitTimesLast = lastAcceptedPrice.multiply(BigDecimal.valueOf(rules.flagChangePercent()));
-        return changeTimes100.compareTo(limitTimesLast) > 0;
+        // the first price of a product cannot be compared with anything: never an outlier
+        return Prices.changedMoreThan(lastAcceptedPrice, newPrice, rules.flagChangePercent());
     }
 
     private VerdictResponse latestVerdict(Product product) {

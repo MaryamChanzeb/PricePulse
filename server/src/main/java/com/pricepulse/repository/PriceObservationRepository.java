@@ -1,5 +1,6 @@
 package com.pricepulse.repository;
 
+import com.pricepulse.model.ObservationSource;
 import com.pricepulse.model.ObservationStatus;
 import com.pricepulse.model.PriceObservation;
 import com.pricepulse.model.Product;
@@ -31,6 +32,12 @@ public interface PriceObservationRepository extends JpaRepository<PriceObservati
     List<PriceObservation> findByStatusOrderByObservedAtAsc(ObservationStatus status);
 
     long countByProductAndStatus(Product product, ObservationStatus status);
+
+    /** Tracker: did the server already record this product recently? (its own duplicate window) */
+    boolean existsByProductAndSourceAndObservedAtAfter(Product product, ObservationSource source, Instant after);
+
+    /** Archive lookup: is the price of this archived copy already in the history? */
+    boolean existsByProductAndObservedAt(Product product, Instant observedAt);
 
     /** Flagged prices waiting for the admin. */
     long countByStatus(ObservationStatus status);

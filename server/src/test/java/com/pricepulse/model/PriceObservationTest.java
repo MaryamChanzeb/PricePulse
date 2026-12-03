@@ -68,4 +68,17 @@ class PriceObservationTest {
         assertThatThrownBy(() -> new PriceObservation(product, shopper, new BigDecimal("-1"), null, false, Instant.now()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void aPriceTheServerCollectedHasItsSourceAndNoShopper() {
+        PriceObservation archived = PriceObservation.collected(product, ObservationSource.ARCHIVE, new BigDecimal("1500"),
+                null, false, Instant.parse("2026-10-20T08:30:00Z"));
+
+        assertThat(archived.getSource()).isEqualTo(ObservationSource.ARCHIVE);
+        assertThat(archived.getUser()).isNull();
+        assertThat(archived.isAccepted()).isTrue();
+        assertThat(newObservation().getSource()).isEqualTo(ObservationSource.SHOPPER);
+        assertThatThrownBy(() -> PriceObservation.collected(product, ObservationSource.SHOPPER, new BigDecimal("1"),
+                null, false, Instant.now())).isInstanceOf(IllegalArgumentException.class);
+    }
 }

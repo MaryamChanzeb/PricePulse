@@ -1,7 +1,10 @@
 package com.pricepulse.controller;
 
 import com.pricepulse.dto.AdminSummaryResponse;
+import com.pricepulse.dto.ArchiveLookupResponse;
 import com.pricepulse.dto.DecisionRequest;
+import com.pricepulse.dto.DiscoveryResponse;
+import com.pricepulse.dto.TrackerRunResponse;
 import com.pricepulse.dto.FlaggedObservationResponse;
 import com.pricepulse.dto.StoreRequest;
 import com.pricepulse.dto.StoreResponse;
@@ -67,5 +70,26 @@ public class AdminController {
     @GetMapping("/summary")
     public AdminSummaryResponse summary(@AuthenticationPrincipal AuthenticatedUser caller) {
         return adminService.summary(caller.id());
+    }
+
+    // ---------- automatic tracker: run now instead of waiting (for testing and for the admin) ----------
+
+    /** Re-reads every watched or recently seen product page now (normally every 6 hours). */
+    @PostMapping("/tracker/run")
+    public TrackerRunResponse runTracker(@AuthenticationPrincipal AuthenticatedUser caller) {
+        return adminService.runTracker(caller.id());
+    }
+
+    /** Looks for older prices of one product in the Internet Archive now (normally after its first visit). */
+    @PostMapping("/products/{id}/archive-lookup")
+    public ArchiveLookupResponse archiveLookup(@AuthenticationPrincipal AuthenticatedUser caller,
+                                               @PathVariable("id") Long productId) {
+        return adminService.archiveLookup(caller.id(), productId);
+    }
+
+    /** Reads up to 20 more products of one shop from its sitemap now (normally when the shop is first seen). */
+    @PostMapping("/stores/{id}/discover")
+    public DiscoveryResponse discover(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable("id") Long storeId) {
+        return adminService.discover(caller.id(), storeId);
     }
 }

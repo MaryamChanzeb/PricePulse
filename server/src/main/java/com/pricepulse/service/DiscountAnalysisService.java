@@ -3,6 +3,7 @@ package com.pricepulse.service;
 import com.pricepulse.model.DiscountVerdict;
 import com.pricepulse.model.ObservationStatus;
 import com.pricepulse.model.PriceObservation;
+import com.pricepulse.model.Product;
 import com.pricepulse.model.Verdict;
 import com.pricepulse.repository.DiscountVerdictRepository;
 import com.pricepulse.repository.PriceObservationRepository;
@@ -60,6 +61,25 @@ public class DiscountAnalysisService {
         VerdictResult result = evaluate(history, PricePoint.from(observation));
         return verdictRepository.save(new DiscountVerdict(observation.getProduct(), observation, result.verdict(),
                 result.realDiscountPct(), result.claimedDiscountPct(), result.reason()));
+    }
+
+    /**
+     * Older prices were added to the history (Internet Archive copies), so the verdict of the product's newest
+     * accepted observation is worked out again. That observation keeps exactly one verdict (FR-23): the old one
+     * is replaced. Returns empty when the product has no accepted observation yet.
+     */
+    @Transactional
+    public Optional<DiscountVerdict> reanalyseLatest(Product product) {
+        Optional<PriceObservation> latest = observationRepository
+                .findFirstByProductAndStatusOrderByObservedAtDesc(product, ObservationStatus.ACCEPTED);
+        if (latest.isEmpty()) {
+            return Optional.empty();
+        }
+        verdictRepository.findByObservation(latest.get()).ifPresent(old -> {
+            verdictRepository.delete(old);
+            verdictRepository.flush(); // the UNIQUE observation_id must be free before the new verdict is saved
+        });
+        return Optional.of(analyse(latest.get()));
     }
 
     /** The pure decision, with no database: easy to test with prepared histories. History is newest first. */

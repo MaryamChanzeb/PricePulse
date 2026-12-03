@@ -28,6 +28,19 @@ public final class Prices {
         return from.subtract(to).multiply(HUNDRED).divide(from, 2, RoundingMode.HALF_UP);
     }
 
+    /**
+     * FR-13 outlier test, shared by shopper and server-collected prices:
+     * change% > limit  <=>  |new - last| * 100 > last * limit   (exact: no division, no rounding - bug B2).
+     * No last price: nothing to compare with, so false.
+     */
+    public static boolean changedMoreThan(BigDecimal last, BigDecimal now, int limitPercent) {
+        if (last == null) {
+            return false;
+        }
+        BigDecimal changeTimes100 = now.subtract(last).abs().multiply(HUNDRED);
+        return changeTimes100.compareTo(last.multiply(BigDecimal.valueOf(limitPercent))) > 0;
+    }
+
     /** "16.67" -> "16.7%", "4.00" -> "4%" */
     public static String percentText(BigDecimal percent) {
         return percent.setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + "%";

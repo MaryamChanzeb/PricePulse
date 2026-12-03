@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sitemap of the Sample Store test pages (SAMPLE DATA), so the new-shop discovery can be tried on this computer. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>http://localhost:8080/sample-store/smart-watch-x2.html</loc></url>
+  <url><loc>http://localhost:8080/sample-store/earbuds-pro.html</loc></url>
+  <url><loc>http://localhost:8080/sample-store/air-fryer-5l.html</loc></url>
+  <url><loc>http://localhost:8080/sample-store/backpack-30l.html</loc></url>
+  <url><loc>http://localhost:8080/sample-store/desk-lamp.html</loc></url>
+  <url><loc>http://localhost:8080/sample-store/speaker-mini.html</loc></url>
+  <url><loc>http://localhost:8080/sample-store/power-bank-10k.html</loc></url>
+</urlset>

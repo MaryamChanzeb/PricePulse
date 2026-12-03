@@ -40,6 +40,14 @@ public class Product {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** When the automatic tracker last re-read this page (null = never). */
+    @Column(name = "last_tracked_at")
+    private Instant lastTrackedAt;
+
+    /** When the Internet Archive was last asked for older prices of this page (null = never). */
+    @Column(name = "archive_checked_at")
+    private Instant archiveCheckedAt;
+
     protected Product() {
     }
 
@@ -66,6 +74,28 @@ public class Product {
         if (newImageUrl != null && !newImageUrl.isBlank()) {
             this.imageUrl = newImageUrl.trim();
         }
+    }
+
+    /** The tracker tried this page (whether or not it could read a price), so it is not retried at once. */
+    public void markTracked(Instant when) {
+        this.lastTrackedAt = ModelChecks.requireValue(when, "when");
+    }
+
+    /** The Internet Archive was asked once; it is not asked again automatically. */
+    public void markArchiveChecked(Instant when) {
+        this.archiveCheckedAt = ModelChecks.requireValue(when, "when");
+    }
+
+    public boolean isArchiveChecked() {
+        return archiveCheckedAt != null;
+    }
+
+    public Instant getLastTrackedAt() {
+        return lastTrackedAt;
+    }
+
+    public Instant getArchiveCheckedAt() {
+        return archiveCheckedAt;
     }
 
     public Long getId() {

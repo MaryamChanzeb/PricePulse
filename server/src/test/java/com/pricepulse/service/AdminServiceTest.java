@@ -50,6 +50,9 @@ class AdminServiceTest {
     @Mock private ProductRepository productRepository;
     @Mock private PriceObservationRepository observationRepository;
     @Mock private DiscountVerdictRepository verdictRepository;
+    @Mock private ScheduledPriceTrackerService trackerService;
+    @Mock private ArchiveLookupService archiveLookupService;
+    @Mock private StoreDiscoveryService storeDiscoveryService;
 
     private AdminService service;
     private Admin admin;
@@ -59,7 +62,8 @@ class AdminServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AdminService(userRepository, storeRepository, productRepository, observationRepository, verdictRepository);
+        service = new AdminService(userRepository, storeRepository, productRepository, observationRepository, verdictRepository,
+                trackerService, archiveLookupService, storeDiscoveryService);
         admin = TestUsers.admin(9L, "admin@pp.pk");
         sara = TestUsers.shopper(1L, "sara@mail.pk");
         daraz = new Store("Daraz", "daraz.pk", "PKR", true);

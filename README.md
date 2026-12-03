@@ -99,6 +99,55 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 Note: the same account visiting the same product again within 6 hours is ignored on purpose (FR-12),
 so use a second account (for example a second Chrome profile) to trigger an alert.
 
+## Automatic price collection (tracker)
+
+Besides the prices shoppers send, the server collects prices itself:
+
+- **Every 6 hours** (`ScheduledPriceTrackerService`): reads again the pages of products that someone watches or that
+  were seen in the last 30 days (at most 100 per run, one page every 2 s) and records the price as source `TRACKER`.
+  A page tried less than 5 hours ago is skipped. The first run starts 5 minutes after the server starts.
+- **New shop** (`StoreDiscoveryService`): when a shopper sends the first price of a shop Price Pulse did not know,
+  the server reads up to 20 more of that shop's products from its sitemap (robots.txt, else `/sitemap.xml`),
+  or from the product links on the page.
+- **Past prices** (`ArchiveLookupService`): a new product with fewer than 3 prices is looked up once in the
+  Internet Archive (Wayback Machine CDX, copies from the last 60 days). Older prices found there are added with
+  the date of the archived copy (source `ARCHIVE`) and the verdict is worked out again.
+- Pages are read safely: only public `http`/`https` addresses on ports 80/443 (never a private network),
+  each shop's robots.txt is obeyed, at most 3 redirects, 10 s and 3 MB per page.
+
+**Before starting the new server on an existing Supabase database**, run `database/migrate-tracker.sql` once in the
+Supabase **SQL Editor** (safe to run again). A fresh `schema.sql` already contains these changes.
+
+Settings (`application.properties`, all `pricepulse.tracker.*`): `enabled`, `interval` (PT6H), `initial-delay`
+(PT5M), `max-products-per-run`, `discovery-enabled`, `discovery-max-products` (20), `archive-enabled`,
+`archive-lookback-days` (60). `allowed-local-hosts=localhost:8080` lets the tracker read the Sample Store on this
+computer; **leave it empty on a public server**.
+
+Admin buttons (send the admin's token as `Authorization: Bearer <token>`):
+
+| Request | What it does |
+|---------|--------------|
+| `POST /api/admin/tracker/run` | Runs the 6-hourly tracker now; answers pages checked, prices recorded / flagged / unchanged, problems |
+| `POST /api/admin/products/{id}/archive-lookup` | Looks the product up in the Internet Archive again; answers copies found, prices added, new verdict |
+| `POST /api/admin/stores/{id}/discover` | Reads up to 20 products of that shop from its sitemap |
+
+### How to test it
+1. Log in and keep the token (PowerShell):
+   `$t = (Invoke-RestMethod http://localhost:8080/api/auth/login -Method Post -ContentType 'application/json' -Body '{"email":"<ADMIN_EMAIL>","password":"<ADMIN_PASSWORD>"}').token`
+2. **Tracker**: `Invoke-RestMethod http://localhost:8080/api/admin/tracker/run -Method Post -Headers @{Authorization="Bearer $t"}`
+   - the Sample Store pages are read and `pagesChecked` is above 0. Run it again at once: `pagesChecked` is 0
+   (pages tried less than 5 hours ago are skipped). The automatic run writes `Price tracker: ... pages checked` in the server log.
+3. **Wayback lookup**: with the extension on, open a public product page that is new to Price Pulse, for example
+   `https://www.allbirds.com/products/mens-wool-runners` (turn the extension on for that site). The badge says
+   "Early Tracking"; about 10 s later the extension asks again and, if archived copies were found, the verdict
+   uses the older prices. The product's page on the dashboard shows the added points. Or press it by hand:
+   `Invoke-RestMethod http://localhost:8080/api/admin/products/<id>/archive-lookup -Method Post -Headers @{Authorization="Bearer $t"}`.
+4. **New shop**: `Invoke-RestMethod http://localhost:8080/api/admin/stores/<Sample Store id>/discover -Method Post -Headers @{Authorization="Bearer $t"}`
+   reads `http://localhost:8080/sitemap.xml` (the 7 Sample Store pages).
+
+Limits: shops that build the price with JavaScript (often Daraz) cannot be read by the server - the extension still
+works there; pages with no product data (only a visible price) are not read; not every page is in the Internet Archive.
+
 ## Documents
 - Proposal, requirements, design and wireframes: `docs/` (PDF files)
 - Test table: `docs/test-table.md` - refactoring before and after: `docs/refactoring-before.md`, `docs/refactoring.md`

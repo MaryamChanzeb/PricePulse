@@ -74,6 +74,13 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Automatic tracker: reads product pages and sitemaps (HTML and XML parser) -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.18.3</version>
+        </dependency>
+
         <!-- Tests: JUnit 5, Mockito, AssertJ, MockMvc -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

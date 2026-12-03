@@ -29,6 +29,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -63,6 +64,7 @@ class ObservationServiceTest {
     @Mock private DiscountAnalysisService discountAnalysisService;
     @Mock private WatchlistService watchlistService;
     @Mock private ProductService productService;
+    @Mock private ApplicationEventPublisher events;
 
     private ObservationService service;
     private Shopper sara;
@@ -73,7 +75,7 @@ class ObservationServiceTest {
     void setUp() {
         service = new ObservationService(userRepository, storeRepository, productRepository,
                 observationRepository, verdictRepository, discountAnalysisService, watchlistService, productService,
-                TestRules.defaults());
+                TestRules.defaults(), events);
         // the cold-start details are tested in ProductEarlyTrackingTest; here the verdict passes through unchanged
         when(productService.withEarlyTracking(any(), any())).thenAnswer(call -> call.getArgument(0));
         sara = TestUsers.shopper(1L, "sara@mail.pk");
@@ -282,5 +284,40 @@ class ObservationServiceTest {
         assertThat(ObservationService.domainOf("https://www.daraz.pk/products/x.html?scm=1")).isEqualTo("daraz.pk");
         assertThat(ObservationService.domainOf("http://localhost:8080/sample-store/a.html")).isEqualTo("localhost:8080");
         assertThatThrownBy(() -> ObservationService.domainOf("javascript:alert(1)")).isInstanceOf(ValidationException.class);
+    }
+
+    @Test
+    void aProductWithTooLittleHistoryAsksForOlderPricesAfterTheAnswerIsSaved() {
+        when(observationRepository.countByProductAndStatus(watch, ObservationStatus.ACCEPTED)).thenReturn(1L);
+
+        service.record(1L, request("5999", null));
+
+        verify(events).publishEvent(argThat((Object event) -> event instanceof TrackerEvents.HistoryNeeded));
+    }
+
+    @Test
+    void aProductAlreadyLookedUpOrWithEnoughHistoryDoesNotAskAgain() {
+        when(observationRepository.countByProductAndStatus(watch, ObservationStatus.ACCEPTED)).thenReturn(3L);
+        service.record(1L, request("5999", null));
+
+        when(observationRepository.countByProductAndStatus(watch, ObservationStatus.ACCEPTED)).thenReturn(1L);
+        watch.markArchiveChecked(Instant.now());
+        service.record(1L, request("5999", null));
+
+        verify(events, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void aShopSeenForTheFirstTimeIsAddedAndAnnouncedForDiscovery() {
+        when(storeRepository.findByDomain("lamps.pk")).thenReturn(Optional.empty());
+        when(storeRepository.save(any(Store.class))).thenAnswer(call -> call.getArgument(0));
+        when(productRepository.findByStoreAndStoreSku(any(), eq("L-1"))).thenAnswer(call ->
+                Optional.of(new Product(call.getArgument(0), "L-1", "Lamp", "https://lamps.pk/products/lamp", null)));
+
+        service.record(1L, new ObservationRequest("https://lamps.pk/products/lamp", "L-1", "Lamp", null, "1500", null,
+                false, "PKR"));
+
+        verify(events).publishEvent(argThat((Object event) -> event instanceof TrackerEvents.StoreAdded added
+                && added.firstPageUrl().equals("https://lamps.pk/products/lamp")));
     }
 }

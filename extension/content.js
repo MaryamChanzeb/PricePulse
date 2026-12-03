@@ -245,6 +245,32 @@
     showBadge(adapter, style, 'PRICE PULSE: ' + BADGE_STYLES[style].label, [numbers, verdict.reason]);
   }
 
+  // A new product: the server looks for older prices in the Internet Archive in the background. Ask once more a
+  // little later; the server treats the repeat as a duplicate (nothing new is recorded, FR-12) and answers with the
+  // latest verdict, which may now be a full one. The badge is redrawn only if the answer changed.
+  const RECHECK_AFTER_MS = 10000;
+
+  function recheckLater(adapter, observation, startUrl) {
+    setTimeout(async () => {
+      try {
+        if (window.location.href !== startUrl) {
+          return; // the shopper moved on
+        }
+        const again = await sendToBackground({ type: 'OBSERVE', observation: observation });
+        if (!again.ok || !again.data || !again.data.verdict || window.location.href !== startUrl) {
+          return;
+        }
+        const verdict = again.data.verdict;
+        const checks = verdict.earlyTracking ? verdict.earlyTracking.checks : null;
+        if (verdict.verdict !== 'NOT_ENOUGH_DATA' || (checks !== null && checks > 1)) {
+          showVerdict(adapter, verdict, { productId: again.data.productId, price: observation.price });
+        }
+      } catch (ignored) {
+        // keep the first badge
+      }
+    }, RECHECK_AFTER_MS);
+  }
+
   // ---------- main ----------
 
   async function checkPage() {
@@ -283,6 +309,9 @@
       const reply = await sendToBackground({ type: 'OBSERVE', observation: reading.data });
       if (reply.ok && reply.data && reply.data.verdict) {
         showVerdict(adapter, reply.data.verdict, { productId: reply.data.productId, price: reading.data.price });
+        if (reply.data.verdict.verdict === 'NOT_ENOUGH_DATA' && !reply.data.duplicate) {
+          recheckLater(adapter, reading.data, startUrl);
+        }
       } else if (reply.error === 'auth') {
         showBadge(adapter, 'INFO', 'PRICE PULSE', ['Log in to Price Pulse (toolbar icon) to see if this discount is real.']); // FR-09
       } else if (reply.error === 'invalid') {
