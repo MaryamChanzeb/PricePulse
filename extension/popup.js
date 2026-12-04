@@ -7,6 +7,9 @@ const PASSWORD_RULE = /^(?=.*\d).{8,}$/; // FR-01: at least 8 characters and one
 const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const MAX_ALERTS_SHOWN = 10;
 
+// The dashboard is on the same server the extension talks to (API_ORIGIN comes from config.js).
+document.getElementById('dashboard-link').href = API_ORIGIN + '/';
+
 // Verdict -> word and colour class (SDS 9). Same mapping as the badge on the page.
 const VERDICTS = {
   GENUINE:                { label: 'Genuine Deal',        css: 'pp-verdict-genuine' },

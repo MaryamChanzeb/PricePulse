@@ -19,9 +19,9 @@ Java 17, Spring Boot 3.5, Spring Data JPA, Spring Security (BCrypt, JWT), Postgr
 Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScript, Bootstrap 5, Chart.js.
 
 ## Folder structure
-- `server/` Spring Boot application: `controller`, `service`, `repository`, `model`, `rules`, `exception`, `security`, `config`, `dto`; the dashboard and the Sample Store test pages are in `src/main/resources/static/`
-- `extension/` Chrome extension: `manifest.json`, `background.js`, `content.js`, `adapters/`, `popup.*`
-- `database/` `schema.sql`, `seed.sql`, `seed_sample_history.sql` (labelled SAMPLE DATA for the Sample Store)
+- `server/` Spring Boot application (`Dockerfile` to put it online): `controller`, `service`, `repository`, `model`, `rules`, `exception`, `security`, `config`, `dto`; the dashboard and the Sample Store test pages are in `src/main/resources/static/`
+- `extension/` Chrome extension: `config.js` (server address), `manifest.json`, `background.js`, `content.js`, `adapters/`, `popup.*`
+- `database/` `schema.sql`, `seed.sql`, `seed_sample_history.sql` (labelled SAMPLE DATA for the Sample Store), `migrate-tracker.sql`, `test-history.sql` (SAMPLE DATA for five real products)
 - `docs/` proposal, SRS, SDS, wireframes, test table, refactoring
 
 ## How it works (workflow)
@@ -130,6 +130,7 @@ Admin buttons (send the admin's token as `Authorization: Bearer <token>`):
 | `POST /api/admin/tracker/run` | Runs the 6-hourly tracker now; answers pages checked, prices recorded / flagged / unchanged, problems |
 | `POST /api/admin/products/{id}/archive-lookup` | Looks the product up in the Internet Archive again; answers copies found, prices added, new verdict |
 | `POST /api/admin/stores/{id}/discover` | Reads up to 20 products of that shop from its sitemap |
+| `POST /api/admin/products/{id}/reanalyse` | Works the verdict out again from the current history (after approving a flagged price or loading test history) |
 
 ### How to test it
 1. Log in and keep the token (PowerShell):
@@ -147,6 +148,56 @@ Admin buttons (send the admin's token as `Authorization: Bearer <token>`):
 
 Limits: shops that build the price with JavaScript (often Daraz) cannot be read by the server - the extension still
 works there; pages with no product data (only a visible price) are not read; not every page is in the Internet Archive.
+
+## How the verdict works
+
+A product gets a real verdict only when it has **at least 3 accepted prices whose first and last are at least
+7 days apart** (`min-observations`, `min-history-days`). The same account visiting the same product again within
+6 hours counts once. Until then the badge shows **Early Tracking** with a low-confidence first look.
+
+With enough history every rule runs; when several match, the first in this list wins:
+
+| Verdict | When |
+|---------|------|
+| Inflated Discount | the crossed-out "was" price is more than 10% above the highest real price of the last 60 days |
+| Price Hike Before Sale | the price rose by 15% or more in the 14 days before the sale, and the sale price is not lower than before the rise |
+| Permanent Sale | tracked for 30+ days, 5+ prices in the last 30 days, and the sale badge on 80% or more of them |
+| Genuine Deal | none of the above (the answer also says how far the price is below its 30-day median) |
+
+All thresholds are in `application.properties` (`pricepulse.rules.*`).
+
+### Testing verdicts without waiting 7 days
+- The **Sample Store** (`seed_sample_history.sql`) already has history for every verdict type.
+- `database/test-history.sql` (SAMPLE DATA) adds made-up older prices to five real products (one Daraz, four
+  Sapphire), one per verdict type. Visit the products once with the extension, run the script in the Supabase
+  SQL Editor, then let the admin work the verdicts out again:
+  `Invoke-RestMethod http://localhost:8080/api/admin/products/<id>/reanalyse -Method Post -Headers @{Authorization="Bearer $t"}`.
+  The rows belong to the placeholder account `sample-data@pricepulse.local` and the script explains how to remove them.
+
+## Putting it online
+
+The server runs anywhere that runs a Docker image (Render, Railway, Fly.io); the database stays on Supabase.
+
+1. **Server** - create a web service from this repository with root directory `server/` (it uses `server/Dockerfile`).
+   Set these environment variables on the host (never in a file):
+
+   | Variable | Value |
+   |----------|-------|
+   | `DB_URL` | Supabase > Connect > **Session pooler** JDBC address, plus `?sslmode=require` |
+   | `DB_USER` | `postgres.<project id>` |
+   | `DB_PASSWORD` | the database password |
+   | `JWT_SECRET` | 32+ random characters (a new one, not the local one) |
+   | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | the admin account created at the first start |
+   | `TRACKER_ALLOWED_LOCAL_HOSTS` | empty (there is no local Sample Store online) |
+
+   `PORT` is set by the host. The image never contains `application-local.properties`.
+2. **Extension** - in `extension/config.js` set `API_ORIGIN` to the server's address (for example
+   `https://price-pulse.onrender.com`), add the same address followed by `/*` to `host_permissions` in
+   `extension/manifest.json`, and reload the extension. The popup's "Open dashboard" link follows `API_ORIGIN`.
+3. **Check** - open the address in a browser (dashboard), log in from the popup, open a product page.
+
+Free hosts put the server to sleep after some minutes without visits; the first request then takes up to a minute,
+and the 6-hourly tracker only runs while the server is awake.
 
 ## Documents
 - Proposal, requirements, design and wireframes: `docs/` (PDF files)

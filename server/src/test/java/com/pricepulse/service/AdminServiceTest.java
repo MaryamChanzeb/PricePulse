@@ -3,6 +3,7 @@ package com.pricepulse.service;
 import com.pricepulse.TestUsers;
 import com.pricepulse.dto.AdminSummaryResponse;
 import com.pricepulse.dto.FlaggedObservationResponse;
+import com.pricepulse.dto.VerdictResponse;
 import com.pricepulse.exception.DuplicateStoreException;
 import com.pricepulse.exception.ProductNotFoundException;
 import com.pricepulse.exception.RoleAccessDeniedException;
@@ -53,6 +54,7 @@ class AdminServiceTest {
     @Mock private ScheduledPriceTrackerService trackerService;
     @Mock private ArchiveLookupService archiveLookupService;
     @Mock private StoreDiscoveryService storeDiscoveryService;
+    @Mock private AutomaticObservationService automaticObservationService;
 
     private AdminService service;
     private Admin admin;
@@ -63,7 +65,7 @@ class AdminServiceTest {
     @BeforeEach
     void setUp() {
         service = new AdminService(userRepository, storeRepository, productRepository, observationRepository, verdictRepository,
-                trackerService, archiveLookupService, storeDiscoveryService);
+                trackerService, archiveLookupService, storeDiscoveryService, automaticObservationService);
         admin = TestUsers.admin(9L, "admin@pp.pk");
         sara = TestUsers.shopper(1L, "sara@mail.pk");
         daraz = new Store("Daraz", "daraz.pk", "PKR", true);
@@ -150,6 +152,18 @@ class AdminServiceTest {
         assertThat(daraz.isSupported()).isFalse();
         assertThat(service.setSupported(9L, 1L, true).supported()).isTrue();
         verify(storeRepository, never()).save(any());
+    }
+
+    @Test
+    void onlyAnAdminCanReanalyseAndAProductWithoutAcceptedPricesGetsAClearAnswer() {
+        VerdictResponse genuine = new VerdictResponse(5L, Verdict.GENUINE, "test", null, null, null, null);
+        when(automaticObservationService.reanalyse(5L)).thenReturn(Optional.of(genuine));
+        when(automaticObservationService.reanalyse(6L)).thenReturn(Optional.empty());
+
+        assertThat(service.reanalyse(9L, 5L).verdict()).isEqualTo(Verdict.GENUINE);
+        assertThatThrownBy(() -> service.reanalyse(9L, 6L)).isInstanceOf(ValidationException.class)
+                .hasMessageContaining("no accepted price");
+        assertThatThrownBy(() -> service.reanalyse(1L, 5L)).isInstanceOf(RoleAccessDeniedException.class);
     }
 
     @Test

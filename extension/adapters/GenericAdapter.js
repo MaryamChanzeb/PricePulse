@@ -86,7 +86,14 @@ class GenericAdapter extends BaseAdapter {
   // Rules, so that a wrong number is not sent (a wrong price would spoil the shared history):
   //  - the page must have a product title (h1) AND an "Add to cart / bag / Buy now" button (not a category page);
   //  - take the FIRST visible element after the title that contains exactly ONE amount with a currency (Rs, PKR, $, ...);
-  //  - skip instalment prices, "shop the look" / related products, menus, header and footer, and crossed-out prices.
+  //  - skip instalment prices, "shop the look" / related products, menus, header and footer, and crossed-out prices;
+  //  - skip everything inside a product tile: a category page lists products in tiles, each with its own price and
+  //    often its own "Add to bag" button shown on mouse-over, so neither counts for the page itself (bug B10).
+
+  static get TILE() {
+    return '[class*="product-tile"], [class*="product-item"], [class*="product-card"], [class*="grid-tile"], ' +
+      '[class*="productTile"], [class*="productCard"]';
+  }
 
   visibleMainPrice() {
     if (this.cachedMainPrice !== undefined) {
@@ -123,7 +130,8 @@ class GenericAdapter extends BaseAdapter {
       if (!(title.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)) {
         continue; // before the title: menus, banners
       }
-      if (!this.isVisible(element) || element.closest(skip) || this.isCrossedOut(element)) {
+      if (!this.isVisible(element) || element.closest(skip) || element.closest(GenericAdapter.TILE) ||
+          this.isCrossedOut(element)) {
         continue;
       }
       const text = (element.textContent || '').trim();
@@ -139,7 +147,8 @@ class GenericAdapter extends BaseAdapter {
     const buttons = this.document.querySelectorAll('button, input[type="submit"], a[role="button"], [class*="add-to-cart"]');
     for (const button of buttons) {
       const text = ((button.textContent || '') + ' ' + (button.value || '')).trim();
-      if (/add\s+to\s+(cart|bag|basket)|buy\s+now/i.test(text) && this.isVisible(button)) {
+      if (/add\s+to\s+(cart|bag|basket)|buy\s+now/i.test(text) && this.isVisible(button) &&
+          !button.closest(GenericAdapter.TILE)) {
         return true;
       }
     }

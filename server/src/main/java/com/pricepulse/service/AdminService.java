@@ -6,6 +6,7 @@ import com.pricepulse.dto.DiscoveryResponse;
 import com.pricepulse.dto.FlaggedObservationResponse;
 import com.pricepulse.dto.StoreResponse;
 import com.pricepulse.dto.TrackerRunResponse;
+import com.pricepulse.dto.VerdictResponse;
 import com.pricepulse.exception.DuplicateStoreException;
 import com.pricepulse.exception.NotLoggedInException;
 import com.pricepulse.exception.ProductNotFoundException;
@@ -52,11 +53,13 @@ public class AdminService {
     private final ScheduledPriceTrackerService trackerService;
     private final ArchiveLookupService archiveLookupService;
     private final StoreDiscoveryService storeDiscoveryService;
+    private final AutomaticObservationService automaticObservationService;
 
     public AdminService(UserRepository userRepository, StoreRepository storeRepository, ProductRepository productRepository,
                         PriceObservationRepository observationRepository, DiscountVerdictRepository verdictRepository,
                         ScheduledPriceTrackerService trackerService, ArchiveLookupService archiveLookupService,
-                        StoreDiscoveryService storeDiscoveryService) {
+                        StoreDiscoveryService storeDiscoveryService, AutomaticObservationService automaticObservationService) {
+        this.automaticObservationService = automaticObservationService;
         this.userRepository = userRepository;
         this.storeRepository = storeRepository;
         this.productRepository = productRepository;
@@ -225,6 +228,13 @@ public class AdminService {
     public DiscoveryResponse discover(Long adminId, Long storeId) {
         requireReviewer(adminId);
         return storeDiscoveryService.discover(storeId, null);
+    }
+
+    /** Works out a product's verdict again from its current history (see AutomaticObservationService.reanalyse). */
+    public VerdictResponse reanalyse(Long adminId, Long productId) {
+        requireReviewer(adminId);
+        return automaticObservationService.reanalyse(productId)
+                .orElseThrow(() -> new ValidationException("This product has no accepted price yet"));
     }
 
     private User requireReviewer(Long adminId) {

@@ -1,5 +1,6 @@
 package com.pricepulse.service;
 
+import com.pricepulse.dto.VerdictResponse;
 import com.pricepulse.TestRules;
 import com.pricepulse.TestTracker;
 import com.pricepulse.TestUsers;
@@ -163,6 +164,24 @@ class AutomaticObservationServiceTest {
         assertThat(saved.getValue().getObservedAt()).isEqualTo(fortyDaysAgo);
         verify(discountAnalysisService).reanalyseLatest(lamp);
         verify(watchlistService).notifyHistoryReady(lamp, Verdict.GENUINE); // first real verdict: watchers are told
+    }
+
+    @Test
+    void reanalyseWorksOutTheVerdictAgainAndTellsWatchersOnlyAboutTheFirstRealOne() {
+        DiscountVerdict inflated = new DiscountVerdict(lamp,
+                PriceObservation.collected(lamp, ObservationSource.TRACKER, new BigDecimal("1500"), null, false, now),
+                Verdict.INFLATED_ORIGINAL, null, null, "test");
+        when(discountAnalysisService.reanalyseLatest(lamp)).thenReturn(Optional.of(inflated));
+
+        assertThat(service.reanalyse(7L)).get().extracting(VerdictResponse::verdict).isEqualTo(Verdict.INFLATED_ORIGINAL);
+        verify(watchlistService).notifyHistoryReady(lamp, Verdict.INFLATED_ORIGINAL); // was still "not enough data"
+
+        when(verdictRepository.findFirstByProductOrderByCreatedAtDesc(lamp)).thenReturn(Optional.of(inflated));
+        service.reanalyse(7L);
+        verify(watchlistService, times(1)).notifyHistoryReady(any(), any()); // already had a real verdict: no second one
+
+        when(discountAnalysisService.reanalyseLatest(lamp)).thenReturn(Optional.empty());
+        assertThat(service.reanalyse(7L)).isEmpty(); // no accepted price yet
     }
 
     @Test

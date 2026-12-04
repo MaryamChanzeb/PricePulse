@@ -4,7 +4,7 @@
 //   { ok: true,  data: ... }
 //   { ok: false, error: 'offline' | 'auth' | 'invalid', message: 'text for the user' }
 
-const API_ORIGIN = 'http://localhost:8080';
+importScripts('config.js'); // defines API_ORIGIN, the server address
 const API_BASE = API_ORIGIN + '/api';
 const REQUEST_TIMEOUT_MS = 5000;
 const SESSION_KEY = 'session';
@@ -518,7 +518,7 @@ chrome.permissions.onAdded.addListener(async (added) => {
   const sites = await readEnabledSites();
   let changed = false;
   for (const origin of added.origins || []) {
-    if (origin !== 'http://localhost:8080/*' && !sites.includes(origin)) {
+    if (origin !== API_ORIGIN + '/*' && !sites.includes(origin)) {
       sites.push(origin);
       changed = true;
     }

@@ -5,6 +5,7 @@ import com.pricepulse.dto.ArchiveLookupResponse;
 import com.pricepulse.dto.DecisionRequest;
 import com.pricepulse.dto.DiscoveryResponse;
 import com.pricepulse.dto.TrackerRunResponse;
+import com.pricepulse.dto.VerdictResponse;
 import com.pricepulse.dto.FlaggedObservationResponse;
 import com.pricepulse.dto.StoreRequest;
 import com.pricepulse.dto.StoreResponse;
@@ -85,6 +86,12 @@ public class AdminController {
     public ArchiveLookupResponse archiveLookup(@AuthenticationPrincipal AuthenticatedUser caller,
                                                @PathVariable("id") Long productId) {
         return adminService.archiveLookup(caller.id(), productId);
+    }
+
+    /** Works out a product's verdict again from its current history (normally only a new price changes it). */
+    @PostMapping("/products/{id}/reanalyse")
+    public VerdictResponse reanalyse(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable("id") Long productId) {
+        return adminService.reanalyse(caller.id(), productId);
     }
 
     /** Reads up to 20 more products of one shop from its sitemap now (normally when the shop is first seen). */

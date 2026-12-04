@@ -197,6 +197,24 @@ public class AutomaticObservationService {
         return added;
     }
 
+    /**
+     * Works out the verdict of a product again from the history it has now (admin button). A verdict normally
+     * changes only when a new price arrives; this is for when the history changed in another way, for example
+     * after approving a flagged price or after loading test history. Watchers get the "history is ready"
+     * notification when this gives the product its first real verdict.
+     * @return the new verdict, or empty when the product has no accepted price yet
+     */
+    @Transactional
+    public Optional<VerdictResponse> reanalyse(Long productId) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ProductNotFoundException("Product not found"));
+        boolean wasStillTracking = latestVerdict(product) == Verdict.NOT_ENOUGH_DATA;
+        Optional<DiscountVerdict> verdict = discountAnalysisService.reanalyseLatest(product);
+        verdict.filter(newVerdict -> wasStillTracking && newVerdict.getVerdict() != Verdict.NOT_ENOUGH_DATA)
+                .ifPresent(newVerdict -> watchlistService.notifyHistoryReady(product, newVerdict.getVerdict()));
+        return verdict.map(VerdictResponse::from);
+    }
+
     // ---------- shared ----------
 
     /** Same steps as a shopper's accepted price in ObservationService.record(), without the shopper. */
