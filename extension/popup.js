@@ -8,7 +8,7 @@ const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const MAX_ALERTS_SHOWN = 10;
 
 // The dashboard is on the same server the extension talks to (API_ORIGIN comes from config.js).
-document.getElementById('dashboard-link').href = API_ORIGIN + '/';
+document.getElementById('dashboard-link').href = API_ORIGIN + '/dashboard.html#watchlist';
 
 // Verdict -> word and colour class (SDS 9). Same mapping as the badge on the page.
 const VERDICTS = {
@@ -522,11 +522,11 @@ async function onWatchTrack() {
   }
 }
 
-// ---------- watchlist (short version of the dashboard, FR-33) ----------
+// ---------- watchlist summary (FR-33): the full watchlist is on the web dashboard ----------
 
 async function loadWatchlist() {
-  const list = byId('watchlist-items');
-  list.replaceChildren();
+  byId('watchlist-stats').hidden = true;
+  byId('watchlist-reached').hidden = true;
   byId('watchlist-summary').textContent = 'Loading...';
   const reply = await sendToBackground({ type: 'GET_WATCHLIST' });
   if (!reply.ok) {
@@ -535,58 +535,33 @@ async function loadWatchlist() {
     return;
   }
   const items = reply.data || [];
-  byId('watchlist-summary').textContent = items.length === 0
-    ? 'Your watchlist is empty. Use the Watch button on a product page.'
-    : 'Watching ' + items.length + ' of 20 products.';
-  for (const item of items) {
-    list.appendChild(watchItemElement(item));
+  if (items.length === 0) {
+    byId('watchlist-summary').textContent =
+      'Your watchlist is empty. Press "Watch Price & Track" on a product page to start.';
+    return;
+  }
+  const reached = items.filter((item) => item.currentPrice !== null && Number(item.currentPrice) <= Number(item.targetPrice));
+  byId('watchlist-summary').textContent = '';
+  byId('stat-watching').textContent = String(items.length);
+  byId('stat-reached').textContent = String(reached.length);
+  byId('stat-early').textContent = String(items.filter((item) => item.verdict === 'NOT_ENOUGH_DATA').length);
+  byId('watchlist-stats').hidden = false;
+  if (reached.length > 0) {
+    byId('watchlist-reached').textContent = reached.length === 1
+      ? reached[0].title + ' is at or below your target.'
+      : reached.length + ' products are at or below your target.';
+    byId('watchlist-reached').hidden = false;
   }
 }
 
-function watchItemElement(item) {
-  const li = document.createElement('li');
-  const head = document.createElement('div');
-  head.className = 'pp-item-head';
-
-  const url = safeUrl(item.url);
-  const title = document.createElement(url ? 'a' : 'span');
-  title.className = 'pp-item-title';
-  title.textContent = item.title;
-  if (url) {
-    title.href = url;
-    title.target = '_blank';
-    title.rel = 'noopener';
+// Opens the web dashboard in a new tab on one section; background.js passes the login along.
+async function openDashboard(section) {
+  const reply = await sendToBackground({ type: 'OPEN_DASHBOARD', section: section });
+  if (!reply.ok) {
+    handleFailure(reply);
+    return;
   }
-
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.className = 'pp-remove';
-  remove.textContent = '×';
-  remove.title = 'Remove from watchlist';
-  remove.setAttribute('aria-label', 'Remove ' + item.title + ' from watchlist');
-  remove.addEventListener('click', async () => {
-    remove.disabled = true;
-    const reply = await sendToBackground({ type: 'REMOVE_WATCH', itemId: item.id });
-    if (reply.ok) {
-      await loadWatchlist();
-    } else {
-      remove.disabled = false;
-      handleFailure(reply);
-    }
-  });
-  head.append(title, remove);
-
-  const meta = document.createElement('div');
-  meta.className = 'pp-item-meta';
-  meta.textContent = item.storeName + ' | Now ' + rupees(item.currentPrice) + ' | Target ' + rupees(item.targetPrice);
-
-  const info = verdictInfo(item.verdict);
-  const tag = document.createElement('span');
-  tag.className = 'pp-tag ' + info.css;
-  tag.textContent = info.label;
-
-  li.append(head, meta, tag);
-  return li;
+  window.close();
 }
 
 // ---------- notifications (FR-31, FR-32) ----------
@@ -658,6 +633,12 @@ document.addEventListener('DOMContentLoaded', () => {
   byId('tab-page').addEventListener('click', () => showPanel('page'));
   byId('tab-watchlist').addEventListener('click', () => showPanel('watchlist'));
   byId('tab-alerts').addEventListener('click', () => showPanel('alerts'));
+  byId('btn-open-watchlist').addEventListener('click', () => openDashboard('watchlist'));
+  byId('btn-open-alerts').addEventListener('click', () => openDashboard('alerts'));
+  byId('dashboard-link').addEventListener('click', (event) => {
+    event.preventDefault(); // opened by background.js, which also passes the login along
+    openDashboard('watchlist');
+  });
   byId('btn-site-on').addEventListener('click', onSiteOn);
   byId('btn-site-off').addEventListener('click', onSiteOff);
   byId('btn-all-on').addEventListener('click', onAllShopsOn);

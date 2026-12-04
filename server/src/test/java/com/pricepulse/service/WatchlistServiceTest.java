@@ -2,10 +2,14 @@ package com.pricepulse.service;
 
 import com.pricepulse.TestRules;
 import com.pricepulse.TestUsers;
+import com.pricepulse.dto.WatchItemResponse;
 import com.pricepulse.exception.DuplicateWatchException;
 import com.pricepulse.exception.ProductNotFoundException;
 import com.pricepulse.exception.ValidationException;
 import com.pricepulse.exception.WatchLimitExceededException;
+import com.pricepulse.model.ObservationSource;
+import com.pricepulse.model.ObservationStatus;
+import com.pricepulse.model.PriceObservation;
 import com.pricepulse.model.Product;
 import com.pricepulse.model.Shopper;
 import com.pricepulse.model.Store;
@@ -27,6 +31,8 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -165,6 +171,40 @@ class WatchlistServiceTest {
         assertThat(service.checkAlerts(watch, rs("8000"), rs("7900"))).isZero();
         verify(notificationService, never()).create(any(), any(), any());
         assertThat(item.isAlertArmed()).isTrue();
+    }
+
+    // ---------- the card (FR-33) ----------
+
+    @Test
+    void aCardShowsTheLast30DaysAndHowFarTheProductIsTracked() {
+        Instant now = Instant.now();
+        when(watchItemRepository.findByUserOrderByCreatedAtAsc(sara)).thenReturn(List.of(new WatchItem(sara, watch, rs("4500"))));
+        when(observationRepository.findByProductAndStatusOrderByObservedAtDesc(watch, ObservationStatus.ACCEPTED)).thenReturn(List.of(
+                PriceObservation.collected(watch, ObservationSource.TRACKER, rs("4999"), null, false, now.minus(Duration.ofHours(1))),
+                PriceObservation.collected(watch, ObservationSource.TRACKER, rs("5999"), null, false, now.minus(Duration.ofDays(10))),
+                PriceObservation.collected(watch, ObservationSource.TRACKER, rs("6999"), null, false, now.minus(Duration.ofDays(40)))));
+
+        WatchItemResponse card = service.list(1L).get(0);
+
+        assertThat(card.currentPrice()).isEqualByComparingTo("4999");
+        assertThat(card.lowest30Days()).isEqualByComparingTo("4999");
+        assertThat(card.highest30Days()).isEqualByComparingTo("5999"); // the 40-day-old price is outside the 30 days
+        assertThat(card.trend30Days()).containsExactly(rs("5999"), rs("4999")); // oldest first
+        assertThat(card.priceChecks()).isEqualTo(3);
+        assertThat(card.daysTracked()).isEqualTo(40);
+    }
+
+    @Test
+    void aCardWithoutPricesHasEmptySummary() {
+        when(watchItemRepository.findByUserOrderByCreatedAtAsc(sara)).thenReturn(List.of(new WatchItem(sara, watch, rs("4500"))));
+
+        WatchItemResponse card = service.list(1L).get(0);
+
+        assertThat(card.currentPrice()).isNull();
+        assertThat(card.lowest30Days()).isNull();
+        assertThat(card.trend30Days()).isEmpty();
+        assertThat(card.priceChecks()).isZero();
+        assertThat(card.verdict()).isEqualTo(Verdict.NOT_ENOUGH_DATA);
     }
 
     // ---------- cold start: "Watch Price & Track" ----------

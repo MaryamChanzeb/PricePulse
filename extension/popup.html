@@ -109,16 +109,24 @@
         </div>
       </div>
 
-      <!-- FR-33 (short version): the dashboard shows the full watchlist -->
+      <!-- FR-33 (summary): the full watchlist with charts and editing is on the web dashboard -->
       <div id="panel-watchlist" role="tabpanel" hidden>
         <p id="watchlist-summary" class="pp-muted"></p>
-        <ul id="watchlist-items" class="pp-list"></ul>
+        <ul id="watchlist-stats" class="pp-stats" hidden>
+          <li><span id="stat-watching" class="pp-stat-number">0</span><span class="pp-stat-text">watched<br>of 20</span></li>
+          <li><span id="stat-reached" class="pp-stat-number">0</span><span class="pp-stat-text">at or below<br>target</span></li>
+          <li><span id="stat-early" class="pp-stat-number">0</span><span class="pp-stat-text">early<br>tracking</span></li>
+        </ul>
+        <p id="watchlist-reached" class="pp-reached-note" hidden></p>
+        <button type="button" id="btn-open-watchlist" class="pp-btn pp-btn-primary">Open full watchlist</button>
+        <p class="pp-hint">Prices, 30-day lowest and highest, trend lines, target changes and removing items.</p>
       </div>
 
       <!-- FR-31, FR-32 -->
       <div id="panel-alerts" role="tabpanel" hidden>
         <p id="alerts-empty" class="pp-muted" hidden>No notifications yet.</p>
         <ul id="alert-items" class="pp-list"></ul>
+        <button type="button" id="btn-open-alerts" class="pp-link-button pp-see-all">See all alerts on the dashboard</button>
       </div>
     </section>
 
@@ -126,7 +134,7 @@
   </main>
 
   <footer class="pp-footer">
-    <a id="dashboard-link" href="http://localhost:8080/" target="_blank" rel="noopener">Open dashboard</a>
+    <a id="dashboard-link" href="http://localhost:8080/dashboard.html#watchlist" target="_blank" rel="noopener">Open dashboard</a>
   </footer>
 
   <script src="config.js"></script>

@@ -14,6 +14,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     List<Notification> findByUserOrderByCreatedAtDesc(User user);
 
+    /** "Mark all as read" on the dashboard. */
+    List<Notification> findByUserAndReadFalse(User user);
+
     /** A notification only its owner may mark as read (FR-32). */
     Optional<Notification> findByIdAndUser(Long id, User user);
 }

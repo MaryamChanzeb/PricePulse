@@ -59,3 +59,74 @@ body { background: #F4F7F6; color: #1F2937; }
 
 /* Notifications */
 .pp-notification.unread .pp-notification-text { font-weight: 600; }
+
+/* ---------- Dashboard: summary tiles, sections, watchlist cards, alerts feed ---------- */
+.min-w-0 { min-width: 0; }
+
+.pp-stat {
+  display: flex; flex-direction: column; gap: 2px; height: 100%; padding: 14px 16px;
+  background: #FFFFFF; border: 1px solid #D1D5DB; border-left: 4px solid var(--pp-teal); border-radius: 10px;
+}
+.pp-stat-label { font-size: 13px; color: #4B5563; }
+.pp-stat-value { font-size: 1.6rem; font-weight: 700; color: var(--pp-teal-dark); line-height: 1.2; }
+.pp-stat-value small { font-size: .9rem; font-weight: 600; color: #4B5563; }
+
+.pp-segmented { display: inline-flex; padding: 4px; gap: 4px; background: #E6F2F1; border-radius: 10px; }
+.pp-segmented button {
+  border: 0; background: transparent; color: var(--pp-teal-dark); font-weight: 600;
+  padding: 8px 18px; border-radius: 8px; min-height: 40px;
+}
+.pp-segmented button[aria-selected="true"] { background: var(--pp-teal); color: #FFFFFF; }
+.pp-segmented button:focus-visible { outline: 3px solid var(--pp-amber); outline-offset: 2px; }
+
+.pp-live-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #9CA3AF; vertical-align: middle; }
+.pp-live-dot.on { background: #16A34A; box-shadow: 0 0 0 3px #DCFCE7; }
+
+.pp-verdict-early { background: #FFF7ED; color: #9A3412; border-color: var(--pp-amber); }
+
+.pp-watch-card { padding: 18px; transition: box-shadow .15s ease; }
+.pp-watch-card:hover { box-shadow: 0 4px 14px rgba(15, 118, 110, .12); }
+.pp-watch-card.pp-reached { border-color: #16A34A; box-shadow: inset 4px 0 0 #16A34A; }
+.pp-shop-link { color: var(--pp-teal); }
+.pp-price-row { background: #F8FAFA; border-radius: 8px; padding: 10px 6px; margin-left: 0; margin-right: 0; }
+.pp-label { display: block; font-size: 12px; color: #4B5563; text-transform: uppercase; letter-spacing: .03em; }
+.pp-price { display: block; font-weight: 600; font-size: 1rem; color: #1F2937; }
+.pp-price-now { display: block; font-weight: 700; font-size: 1.25rem; color: var(--pp-teal-dark); }
+
+.pp-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.pp-pill-good { background: #DCFCE7; color: #166534; }
+.pp-pill-wait { background: #FEF3C7; color: #92400E; }
+.pp-pill-muted { background: #E5E7EB; color: #374151; }
+
+.pp-spark-box { height: 56px; }
+.pp-spark { width: 100%; height: 56px; display: block; }
+.pp-spark-line { fill: none; stroke: var(--pp-teal); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pp-spark-target { stroke: var(--pp-amber-dark); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.pp-spark-dot { fill: var(--pp-teal-dark); }
+.pp-spark-empty { fill: #6B7280; font-size: 12px; }
+.pp-card-actions .btn { min-height: 36px; }
+
+.pp-alert-row { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-bottom: 1px solid #E5E7EB; }
+.pp-alert-row:last-child { border-bottom: 0; }
+.pp-alert-row.unread { background: #FFFBEB; }
+.pp-alert-row.unread .pp-alert-text { font-weight: 600; }
+.pp-alert-dot { flex: 0 0 10px; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: #D1D5DB; }
+.pp-alert-row.unread .pp-alert-dot { background: var(--pp-amber); }
+
+@media (max-width: 575.98px) {
+  .pp-watch-card { padding: 14px; }
+  .pp-segmented { width: 100%; }
+  .pp-segmented button { flex: 1; }
+  .pp-alert-row { flex-wrap: wrap; }
+  .pp-alert-row .btn { margin-left: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .pp-watch-card { transition: none; } }
+
+/* card header: picture | title and shop | verdict; on a phone the verdict goes under the title */
+.pp-card-head { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 12px 14px; align-items: start; }
+.pp-card-verdict { text-align: right; max-width: 190px; }
+@media (max-width: 575.98px) {
+  .pp-card-head { grid-template-columns: 56px minmax(0, 1fr); }
+  .pp-card-head .pp-thumb { width: 56px; height: 56px; flex-basis: 56px; }
+  .pp-card-verdict { grid-column: 1 / -1; text-align: left; max-width: none; }
+}

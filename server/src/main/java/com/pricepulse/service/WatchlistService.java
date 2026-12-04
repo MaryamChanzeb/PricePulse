@@ -24,12 +24,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Watchlist rules and price alerts (FR-24 to FR-29, SDS 4.3). */
 @Service
 public class WatchlistService {
+
+    private static final int SUMMARY_DAYS = 30;  // the card shows the lowest and highest price of the last 30 days
+    private static final int TREND_POINTS = 30;  // at most this many points in the card's small trend line
 
     private final WatchItemRepository watchItemRepository;
     private final ProductRepository productRepository;
@@ -155,16 +160,33 @@ public class WatchlistService {
 
     private WatchItemResponse toResponse(WatchItem item) {
         Product product = item.getProduct();
-        BigDecimal currentPrice = observationRepository
-                .findFirstByProductAndStatusOrderByObservedAtDesc(product, ObservationStatus.ACCEPTED)
-                .map(PriceObservation::getPrice)
-                .orElse(null);
+        // every accepted price, newest first: the current price, the progress and the last 30 days in one query
+        List<PriceObservation> history = observationRepository
+                .findByProductAndStatusOrderByObservedAtDesc(product, ObservationStatus.ACCEPTED);
+        BigDecimal currentPrice = history.isEmpty() ? null : history.get(0).getPrice();
         Verdict verdict = verdictRepository.findFirstByProductOrderByCreatedAtDesc(product)
                 .map(saved -> saved.getVerdict())
                 .orElse(Verdict.NOT_ENOUGH_DATA);
+
+        Instant from = Instant.now().minus(Duration.ofDays(SUMMARY_DAYS));
+        List<BigDecimal> lastDays = new ArrayList<>();
+        for (int i = history.size() - 1; i >= 0; i--) { // oldest first, for the trend line
+            if (history.get(i).getObservedAt().isAfter(from)) {
+                lastDays.add(history.get(i).getPrice());
+            }
+        }
+        List<BigDecimal> trend = lastDays.size() > TREND_POINTS
+                ? lastDays.subList(lastDays.size() - TREND_POINTS, lastDays.size())
+                : lastDays;
+        long daysTracked = history.isEmpty() ? 0
+                : Duration.between(history.get(history.size() - 1).getObservedAt(), Instant.now()).toDays();
+
         return new WatchItemResponse(item.getId(), product.getId(), product.getTitle(), product.getStore().getName(),
                 product.getUrl(), product.getImageUrl(), currentPrice, item.getTargetPrice(), item.isAlertArmed(),
-                verdict, item.getCreatedAt());
+                verdict, item.getCreatedAt(),
+                lastDays.stream().min(BigDecimal::compareTo).orElse(null),
+                lastDays.stream().max(BigDecimal::compareTo).orElse(null),
+                List.copyOf(trend), history.size(), daysTracked);
     }
 
     private void requireValidTarget(BigDecimal targetPrice) {

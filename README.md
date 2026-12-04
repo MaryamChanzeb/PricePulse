@@ -90,8 +90,9 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 | Click **Watch Price & Track** on the badge or in the popup | "Watching - alert at ..." (target 5% below the price); one more alert when the product has enough history |
 | Any other shop's product page: popup > This page > **Turn on for this site** (or **Turn on for all shops**) > Allow | Badge under the price within a few seconds; pages that build the price late are waited for (up to 8 s) |
 | Popup on a product page | Verdict, "Last 30 days" lowest / highest with a trend line, and "Other stores" with the same product's price |
-| Extension popup on a product page > Watch with a target above the price | "Watching..." and the product on http://localhost:8080/dashboard.html |
-| A second account records a price at or below your target | Alert pops up on the open dashboard within seconds; icon number within a minute |
+| Extension popup on a product page > Watch with a target above the price | "Watching..."; popup > **Watchlist** shows a summary; **Open full watchlist** opens http://localhost:8080/dashboard.html#watchlist already logged in |
+| Dashboard **Watchlist** | One card per product: now / target / 30-day lowest and highest, trend line with the target dashed, verdict or Early Tracking, Edit target, Price history, Remove; works on a phone |
+| A second account records a price at or below your target | Toast on the open dashboard within a second; a Chrome desktop notification and the icon number within 30 seconds (also with the popup closed); the alert is in the dashboard **Alerts** tab (Mark as read, Mark all as read) and the popup Alerts tab |
 | Log in on http://localhost:8080/ with the ADMIN_EMAIL / ADMIN_PASSWORD account | Admin panel: flagged prices (approve/reject), stores (add, enable, disable), summary |
 | Stop the server, open the popup | "Price Pulse is offline"; store pages keep working |
 | Tests: `mvn test` in `server/` | All tests pass |
@@ -212,5 +213,7 @@ Taken on the Sample Store test pages (SAMPLE DATA) with a local test database.
 | ![Genuine Deal badge](docs/screenshots/badge-genuine.png) Genuine Deal | ![Inflated Discount badge](docs/screenshots/badge-inflated.png) Inflated Discount |
 | ![Permanent Sale badge](docs/screenshots/badge-perpetual.png) Permanent Sale | ![Early Tracking badge](docs/screenshots/badge-early.png) Early Tracking on a new product |
 | ![Popup](docs/screenshots/popup.png) Popup: verdict, last 30 days, other stores, Watch | ![Popup offline](docs/screenshots/popup-offline.png) Popup when the server is stopped (FR-42) |
-| ![Dashboard](docs/screenshots/dashboard.png) Dashboard watchlist | ![Product page](docs/screenshots/product.png) Product page: price chart and verdict |
+| ![Dashboard](docs/screenshots/dashboard.png) Dashboard: summary tiles and watchlist cards | ![Dashboard alerts](docs/screenshots/dashboard-alerts.png) Dashboard: alerts feed |
+| ![Watchlist card on a phone](docs/screenshots/dashboard-phone-card.png) A watchlist card on a phone | ![Product page](docs/screenshots/product.png) Product page: price chart and verdict |
+| ![Popup watchlist summary](docs/screenshots/popup-watchlist.png) Popup: watchlist summary | ![Popup alerts](docs/screenshots/popup-alerts.png) Popup: alerts |
 | ![Admin panel](docs/screenshots/admin.png) Admin: flagged prices, stores, summary | |

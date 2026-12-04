@@ -122,6 +122,7 @@ async function handleGetSession() {
 
 async function handleLogout() {
   await clearSession();
+  await chrome.storage.local.remove(NOTIFY_KEY);
   await chrome.action.setBadgeText({ text: '' });
   return success({ loggedIn: false });
 }
@@ -165,6 +166,7 @@ async function finishLogin(reply) {
     return failure('invalid', 'Admin accounts use the web dashboard, not the extension.');
   }
   await saveSession({ token: data.token, email: data.email, name: data.name, role: data.role });
+  await startDesktopNotifications();
   ensureUnreadAlarm();
   await refreshUnreadBadge();
   return success({ loggedIn: true, email: data.email, name: data.name, role: data.role });
@@ -198,6 +200,7 @@ async function handleObserve(message, sender) {
   if (reply.ok && sender && sender.tab && sender.tab.id !== undefined) {
     // Remembered per tab (until the browser closes) so the popup can show the same verdict (M5).
     await chrome.storage.session.set({ ['tab-' + sender.tab.id]: reply.data });
+    refreshUnreadBadge(); // this price may have reached someone's target: check for new alerts now
   }
   return reply;
 }
@@ -313,6 +316,9 @@ async function refreshUnreadBadge() {
     const count = Number(reply.data && reply.data.count) || 0;
     await chrome.action.setBadgeBackgroundColor({ color: '#F59E0B' });
     await chrome.action.setBadgeText({ text: count > 0 ? (count > 99 ? '99+' : String(count)) : '' });
+    if (count > 0) {
+      await showNewAlerts();
+    }
     return success({ count: count });
   }
   if (reply.error === 'auth') {
@@ -322,9 +328,9 @@ async function refreshUnreadBadge() {
 }
 
 // The service worker is stopped when idle, so a live stream cannot stay open here (SDS 7).
-// Instead an alarm wakes it once a minute to ask for the unread count.
+// Instead an alarm wakes it every 30 seconds to ask for the unread count (and to show new alerts).
 function ensureUnreadAlarm() {
-  chrome.alarms.create(UNREAD_ALARM, { periodInMinutes: 1 });
+  chrome.alarms.create(UNREAD_ALARM, { periodInMinutes: 0.5 }); // 30 s, the shortest Chrome allows
 }
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -353,6 +359,119 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 async function handleRefreshBadge() {
   return refreshUnreadBadge();
+}
+
+// ---------- desktop notifications for new alerts (FR-30) ----------
+// When the unread count is checked (every 30 s, and after each price the shopper sends), new unread alerts are
+// also shown as a Chrome notification, so the shopper sees them with the popup closed. Each alert is shown once;
+// alerts from before this login are not shown again (they are in the Alerts tab).
+
+const NOTIFY_KEY = 'desktopNotifications'; // { since: login time in ms, shown: [notification ids] }
+const MAX_SHOWN_IDS = 200;
+const MAX_POPUPS_AT_ONCE = 3;
+
+async function startDesktopNotifications() {
+  await chrome.storage.local.set({ [NOTIFY_KEY]: { since: Date.now(), shown: [] } });
+}
+
+async function showNewAlerts() {
+  const stored = (await chrome.storage.local.get(NOTIFY_KEY))[NOTIFY_KEY];
+  if (!stored) {
+    await startDesktopNotifications(); // logged in before this version: show alerts from now on
+    return;
+  }
+  const reply = await apiRequest('/notifications', { auth: true });
+  if (!reply.ok || !Array.isArray(reply.data)) {
+    return;
+  }
+  const fresh = reply.data.filter((alert) => !alert.read && !stored.shown.includes(alert.id)
+    && new Date(alert.createdAt).getTime() >= stored.since - 60000);
+  if (fresh.length === 0) {
+    return;
+  }
+  const shown = stored.shown.concat(fresh.map((alert) => alert.id)).slice(-MAX_SHOWN_IDS);
+  await chrome.storage.local.set({ [NOTIFY_KEY]: { since: stored.since, shown: shown } });
+  if (fresh.length > MAX_POPUPS_AT_ONCE) {
+    chrome.notifications.create('pp-alerts-' + Date.now(), {
+      type: 'basic', iconUrl: 'icons/icon128.png', title: 'Price Pulse: ' + fresh.length + ' new alerts',
+      message: 'Several watched products changed. Click to see them.', priority: 2
+    });
+    return;
+  }
+  for (const alert of fresh) {
+    chrome.notifications.create('pp-alert-' + alert.id, {
+      type: 'basic', iconUrl: 'icons/icon128.png', title: 'Price Pulse alert',
+      message: String(alert.message || '').slice(0, 250),
+      contextMessage: String(alert.productTitle || '').slice(0, 80), priority: 2
+    });
+  }
+}
+
+chrome.notifications.onClicked.addListener((notificationId) => {
+  chrome.notifications.clear(notificationId);
+  if (notificationId.startsWith('pp-alert')) {
+    openDashboard('alerts');
+  }
+});
+
+// ---------- open the web dashboard (popup buttons, notification click) ----------
+// The dashboard keeps its own login in the page's storage. So that the shopper is not asked for the password
+// again, the extension opens the login page with ?from=extension and writes its session into that page
+// (only into a page of the Price Pulse server, API_ORIGIN); login.js then goes on to the wanted section.
+
+const DASHBOARD_SECTIONS = ['watchlist', 'alerts'];
+
+function waitForTabLoaded(tabId) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(done, 10000);
+    function done() {
+      clearTimeout(timer);
+      chrome.tabs.onUpdated.removeListener(listener);
+      resolve();
+    }
+    function listener(updatedId, changeInfo) {
+      if (updatedId === tabId && changeInfo.status === 'complete') {
+        done();
+      }
+    }
+    chrome.tabs.onUpdated.addListener(listener);
+  });
+}
+
+async function openDashboard(section) {
+  const page = 'dashboard.html#' + (DASHBOARD_SECTIONS.includes(section) ? section : 'watchlist');
+  const session = await readSession();
+  if (!session || !session.token) {
+    await chrome.tabs.create({ url: API_ORIGIN + '/login.html?next=' + encodeURIComponent(page) });
+    return success({ opened: true, loggedIn: false });
+  }
+  const tab = await chrome.tabs.create({
+    url: API_ORIGIN + '/login.html?from=extension&next=' + encodeURIComponent(page)
+  });
+  await waitForTabLoaded(tab.id);
+  const loaded = await chrome.tabs.get(tab.id).catch(() => null);
+  if (!loaded || !loaded.url || !loaded.url.startsWith(API_ORIGIN + '/')) {
+    return success({ opened: true, loggedIn: false }); // not our page (any more): hand nothing over
+  }
+  const user = { name: session.name, email: session.email, role: session.role, dashboardPath: 'dashboard.html' };
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: (token, userJson) => {
+        localStorage.setItem('pricepulse.token', token);
+        localStorage.setItem('pricepulse.user', userJson);
+        localStorage.setItem('pricepulse.handover', String(Date.now()));
+      },
+      args: [session.token, JSON.stringify(user)]
+    });
+  } catch (notAllowed) {
+    // the page shows its normal login form after a few seconds
+  }
+  return success({ opened: true, loggedIn: true });
+}
+
+async function handleOpenDashboard(message) {
+  return openDashboard(message && message.section);
 }
 
 // ---------- any shop: sites the shopper turned on ----------
@@ -545,6 +664,7 @@ const HANDLERS = {
   GET_NOTIFICATIONS: handleGetNotifications,
   MARK_READ: handleMarkRead,
   REFRESH_BADGE: handleRefreshBadge,
+  OPEN_DASHBOARD: handleOpenDashboard,
   GET_SITE_STATUS: handleGetSiteStatus,
   ENABLE_SITE: handleEnableSite,
   DISABLE_SITE: handleDisableSite,

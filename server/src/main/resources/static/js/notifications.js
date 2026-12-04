@@ -10,12 +10,24 @@ const PPNotifications = (function () {
   const RECONNECT_MS = 5000;
   let unread = 0;
   let onNewNotification = null;
+  const countListeners = [];
 
+  // The unread number appears in the navigation bar and, on the dashboard, in the Alerts tab and a summary tile.
   function setCount(count) {
     unread = Math.max(0, Number(count) || 0);
     const badge = document.getElementById('nav-bell-count');
-    badge.textContent = String(unread);
-    badge.hidden = unread === 0;
+    if (badge) {
+      badge.textContent = String(unread);
+      badge.hidden = unread === 0;
+    }
+    for (const listener of countListeners) {
+      listener(unread);
+    }
+  }
+
+  function onCount(listener) {
+    countListeners.push(listener);
+    listener(unread);
   }
 
   // ---------- the live stream ----------
@@ -97,6 +109,10 @@ const PPNotifications = (function () {
     const status = document.getElementById('live-status');
     if (status) {
       status.textContent = live ? 'Live alerts on' : 'Reconnecting...';
+    }
+    const dot = document.getElementById('live-dot');
+    if (dot) {
+      dot.classList.toggle('on', live);
     }
   }
 
@@ -183,5 +199,5 @@ const PPNotifications = (function () {
     connect();
   }
 
-  return { start };
+  return { start, onCount, setCount };
 })();

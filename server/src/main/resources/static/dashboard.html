@@ -10,22 +10,20 @@
 <body>
   <nav class="navbar navbar-expand-md pp-navbar">
     <div class="container">
-      <a class="navbar-brand" href="dashboard.html"><span class="pp-logo">PP</span>Price Pulse</a>
+      <a class="navbar-brand" href="dashboard.html#watchlist"><span class="pp-logo">PP</span>Price Pulse</a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav-menu"
               aria-controls="nav-menu" aria-expanded="false" aria-label="Open menu">
         <span class="navbar-toggler-icon"></span>
       </button>
       <div class="collapse navbar-collapse" id="nav-menu">
         <ul class="navbar-nav me-auto">
-          <li class="nav-item"><a class="nav-link active" aria-current="page" href="dashboard.html">Watchlist</a></li>
+          <li class="nav-item"><a class="nav-link" href="#watchlist" data-section-link="watchlist">Watchlist</a></li>
+          <li class="nav-item">
+            <a class="nav-link" href="#alerts" data-section-link="alerts">Alerts <span id="nav-bell-count" class="pp-count" hidden>0</span></a>
+          </li>
           <li class="nav-item"><a class="nav-link" href="sample-store/" target="_blank" rel="noopener">Sample store</a></li>
         </ul>
-        <!-- The bell moves into the menu on a phone (wireframe Screen 2 note) -->
         <div class="d-flex align-items-center gap-2 flex-wrap py-2 py-md-0">
-          <button type="button" class="btn btn-sm btn-bell" data-bs-toggle="offcanvas" data-bs-target="#notifications-panel"
-                  aria-controls="notifications-panel">
-            Notifications <span id="nav-bell-count" class="pp-count" hidden>0</span>
-          </button>
           <span class="navbar-text small" id="nav-user-name"></span>
           <button type="button" class="btn btn-sm btn-light" id="nav-logout">Log out</button>
         </div>
@@ -33,34 +31,65 @@
     </div>
   </nav>
 
-  <!-- Wireframe Screen 2 -->
   <main class="container py-4">
     <div id="page-alert"></div>
+
+    <!-- Summary tiles -->
+    <div class="row g-3 mb-4" aria-label="Summary">
+      <div class="col-6 col-lg-3">
+        <div class="pp-stat"><span class="pp-stat-label">Watching</span>
+          <span class="pp-stat-value"><span id="stat-watching">0</span><small> of 20</small></span></div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="pp-stat"><span class="pp-stat-label">At or below target</span>
+          <span class="pp-stat-value" id="stat-reached">0</span></div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="pp-stat"><span class="pp-stat-label">Early tracking</span>
+          <span class="pp-stat-value" id="stat-early">0</span></div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="pp-stat"><span class="pp-stat-label">Unread alerts</span>
+          <span class="pp-stat-value" id="stat-unread">0</span></div>
+      </div>
+    </div>
+
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-      <h1 class="h4 mb-0">My watchlist (<span id="watch-count">0</span> of 20)</h1>
-      <small class="pp-muted"><span id="live-status">Connecting&hellip;</span></small>
+      <div class="pp-segmented" role="tablist" aria-label="Dashboard sections">
+        <button type="button" role="tab" id="tab-watchlist" data-section-link="watchlist" aria-controls="section-watchlist">Watchlist</button>
+        <button type="button" role="tab" id="tab-alerts" data-section-link="alerts" aria-controls="section-alerts">
+          Alerts <span id="tab-alerts-count" class="pp-count" hidden>0</span>
+        </button>
+      </div>
+      <small class="pp-muted"><span class="pp-live-dot" id="live-dot"></span><span id="live-status">Connecting&hellip;</span></small>
     </div>
-    <p class="pp-muted small">Add products with the <strong>Watch</strong> button in the Price Pulse extension while you view a product page.</p>
 
-    <div id="watchlist-loading" class="pp-muted">Loading&hellip;</div>
-    <div id="watchlist-empty" class="pp-card p-4 text-center" hidden>
-      <p class="mb-1 fw-semibold">Your watchlist is empty.</p>
-      <p class="mb-0 pp-muted">Open a product page (Daraz, any shop you turned on in the extension, or the <a href="sample-store/" target="_blank" rel="noopener">sample store</a>),
-        open the extension and press Watch.</p>
-    </div>
-    <div id="watchlist" class="d-grid gap-3"></div>
+    <!-- Watchlist (FR-33, wireframe Screen 2) -->
+    <section id="section-watchlist" role="tabpanel" aria-labelledby="tab-watchlist">
+      <div id="watchlist-loading" class="pp-muted">Loading&hellip;</div>
+      <div id="watchlist-empty" class="pp-card p-4 text-center" hidden>
+        <p class="mb-1 fw-semibold">Your watchlist is empty.</p>
+        <p class="mb-0 pp-muted">Open a product page (Daraz, any shop you turned on in the extension, or the
+          <a href="sample-store/" target="_blank" rel="noopener">sample store</a>) and press
+          <strong>Watch Price &amp; Track</strong> on the Price Pulse badge or in the extension.</p>
+      </div>
+      <div id="watchlist" class="row row-cols-1 row-cols-lg-2 g-3"></div>
+    </section>
+
+    <!-- Alerts feed (FR-30 to FR-32) -->
+    <section id="section-alerts" role="tabpanel" aria-labelledby="tab-alerts" hidden>
+      <div class="pp-card">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-bottom">
+          <h2 class="h6 mb-0">Price alerts and tracking news</h2>
+          <button type="button" class="btn btn-sm btn-outline-pp" id="btn-read-all" hidden>Mark all as read</button>
+        </div>
+        <p id="alerts-loading" class="pp-muted p-3 mb-0">Loading&hellip;</p>
+        <p id="alerts-empty" class="pp-muted p-3 mb-0" hidden>No alerts yet. You get one when a watched product
+          reaches your target price, drops sharply, or has enough history for a verdict.</p>
+        <ul id="alerts-list" class="list-unstyled mb-0"></ul>
+      </div>
+    </section>
   </main>
-
-  <div class="offcanvas offcanvas-end" tabindex="-1" id="notifications-panel" aria-labelledby="notifications-title">
-    <div class="offcanvas-header">
-      <h2 class="offcanvas-title h5" id="notifications-title">Notifications</h2>
-      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-    </div>
-    <div class="offcanvas-body p-0">
-      <p id="notifications-empty" class="pp-muted p-3" hidden>No notifications yet.</p>
-      <ul id="notifications-list" class="list-group list-group-flush"></ul>
-    </div>
-  </div>
 
   <div id="toast-area" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
 

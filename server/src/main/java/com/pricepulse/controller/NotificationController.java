@@ -42,6 +42,11 @@ public class NotificationController {
         return Map.of("count", notificationService.unreadCount(caller.id()));
     }
 
+    @PutMapping("/read-all")
+    public Map<String, Integer> markAllRead(@AuthenticationPrincipal AuthenticatedUser caller) {
+        return Map.of("marked", notificationService.markAllRead(caller.id()));
+    }
+
     @PutMapping("/{id}/read")
     public NotificationResponse markRead(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable("id") Long notificationId) {
         return notificationService.markRead(caller.id(), notificationId);

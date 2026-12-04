@@ -164,6 +164,18 @@ public class NotificationService {
         return NotificationResponse.from(notification);
     }
 
+    /** FR-32 for every unread notification at once ("Mark all as read" on the dashboard). */
+    @Transactional
+    public int markAllRead(Long userId) {
+        User user = findUser(userId);
+        List<Notification> unread = notificationRepository.findByUserAndReadFalse(user);
+        for (Notification notification : unread) {
+            notification.markRead();
+        }
+        push(userId, "unread-count", Map.of("count", 0L));
+        return unread.size();
+    }
+
     private User findUser(Long userId) {
         return userRepository.findById(userId).orElseThrow(NotLoggedInException::new);
     }

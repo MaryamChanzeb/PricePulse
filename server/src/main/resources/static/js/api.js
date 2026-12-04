@@ -7,6 +7,7 @@ const PP = (function () {
 
   const TOKEN_KEY = 'pricepulse.token';
   const USER_KEY = 'pricepulse.user';
+  const HANDOVER_KEY = 'pricepulse.handover'; // set by the extension when it opens the dashboard (login.js)
 
   // Verdict -> word and colour (SDS 9). Same words as the extension badge.
   const VERDICTS = {
@@ -55,10 +56,16 @@ const PP = (function () {
   }
 
   // Sends the user to the login page if there is no token. role: 'SHOPPER' or 'ADMIN' (optional).
+  // The login page, told which page to come back to (for example dashboard.html#alerts).
+  function loginAddress() {
+    const page = window.location.pathname.split('/').pop() + window.location.search + window.location.hash;
+    return /^(dashboard|product)\.html/.test(page) ? 'login.html?next=' + encodeURIComponent(page) : 'login.html';
+  }
+
   function requireLogin(role) {
     const current = session();
     if (!current.token || !current.user) {
-      window.location.replace('login.html');
+      window.location.replace(loginAddress());
       return null;
     }
     if (role && current.user.role !== role) {
@@ -190,7 +197,7 @@ const PP = (function () {
   }
 
   return {
-    ApiError, api, session, saveSession, clearSession, logout, requireLogin,
+    ApiError, api, session, saveSession, clearSession, logout, requireLogin, HANDOVER_KEY,
     el, rupees, percent, verdictInfo, verdictBadge, safeUrl, timeAgo, showAlert, setupNavbar
   };
 })();

@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,5 +78,17 @@ class NotificationServiceTest {
 
         assertThat(service.markRead(1L, 7L).read()).isTrue();
         assertThat(notification.isRead()).isTrue();
+    }
+
+    @Test
+    void markAllReadChangesEveryUnreadNotificationOfThatShopperOnly() {
+        Notification first = new Notification(sara, watch, "Price dropped");
+        Notification second = new Notification(sara, watch, "Enough history");
+        when(notificationRepository.findByUserAndReadFalse(sara)).thenReturn(List.of(first, second));
+
+        assertThat(service.markAllRead(1L)).isEqualTo(2);
+        assertThat(first.isRead()).isTrue();
+        assertThat(second.isRead()).isTrue();
+        verify(notificationRepository).findByUserAndReadFalse(sara); // only this shopper's notifications are read
     }
 }

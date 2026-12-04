@@ -6,13 +6,44 @@
   const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   const message = document.getElementById('login-message');
 
-  // Already logged in: go straight to this user's dashboard.
-  const current = PP.session();
-  if (current.token && current.user) {
-    window.location.replace(current.user.dashboardPath || 'dashboard.html');
-    return;
+  const params = new URLSearchParams(window.location.search);
+  // Where to go after login, e.g. "dashboard.html#alerts". Only pages of this site, never another address.
+  const SAFE_NEXT = /^(dashboard|product)\.html(\?id=\d+)?(#[a-z]+)?$/;
+  const next = SAFE_NEXT.test(params.get('next') || '') ? params.get('next') : null;
+
+  function destination(user) {
+    if (next && user && user.role === 'SHOPPER') {
+      return next;
+    }
+    return (user && user.dashboardPath) || 'dashboard.html';
   }
-  if (new URLSearchParams(window.location.search).has('expired')) {
+
+  // Opened by the extension ("Open full watchlist"): the extension hands over the shopper's login, so they are
+  // not asked for their password a second time. It writes the session into this page's storage and a marker.
+  if (params.get('from') === 'extension') {
+    PP.showAlert(message, 'Opening your dashboard from the Price Pulse extension…', 'info');
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const handedOver = localStorage.getItem(PP.HANDOVER_KEY);
+      const current = PP.session();
+      if (handedOver && Number(handedOver) >= started - 60000 && current.token && current.user) {
+        clearInterval(timer);
+        localStorage.removeItem(PP.HANDOVER_KEY);
+        window.location.replace(destination(current.user));
+      } else if (Date.now() - started > 5000) {
+        clearInterval(timer); // no hand-over: log in normally
+        PP.showAlert(message, 'Please log in to open your dashboard.', 'info');
+      }
+    }, 200);
+  } else {
+    // Already logged in: go straight to this user's dashboard (or the page that was asked for).
+    const current = PP.session();
+    if (current.token && current.user) {
+      window.location.replace(destination(current.user));
+      return;
+    }
+  }
+  if (params.has('expired')) {
     PP.showAlert(message, 'Your session has ended. Please log in again.', 'warning');
   }
 
@@ -36,7 +67,7 @@
   // After login or sign-up the server says where this user belongs (User.getDashboardPath(), SDS 3.1).
   function finish(auth) {
     PP.saveSession(auth);
-    window.location.href = auth.dashboardPath || 'dashboard.html';
+    window.location.href = destination(auth);
   }
 
   async function submit(form, path, body) {
