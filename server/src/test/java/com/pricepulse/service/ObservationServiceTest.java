@@ -77,7 +77,7 @@ class ObservationServiceTest {
                 observationRepository, verdictRepository, discountAnalysisService, watchlistService, productService,
                 TestRules.defaults(), events);
         // the cold-start details are tested in ProductEarlyTrackingTest; here the verdict passes through unchanged
-        when(productService.withEarlyTracking(any(), any())).thenAnswer(call -> call.getArgument(0));
+        when(productService.withDetails(any(), any())).thenAnswer(call -> call.getArgument(0));
         sara = TestUsers.shopper(1L, "sara@mail.pk");
         daraz = new Store("Daraz", "daraz.pk", "PKR", true);
         watch = new Product(daraz, "123", "Smart Watch X2", DARAZ_URL, null);
@@ -145,9 +145,9 @@ class ObservationServiceTest {
     }
 
     @Test
-    void responseVerdictGoesThroughTheEarlyTrackingStep() {
+    void responseVerdictGetsEarlyTrackingAndConfidence() {
         service.record(1L, request("5999", null));
-        verify(productService).withEarlyTracking(any(), eq(watch));
+        verify(productService).withDetails(any(), eq(watch));
     }
 
     @ParameterizedTest

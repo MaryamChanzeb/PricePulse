@@ -19,6 +19,11 @@ const PPNotifications = (function () {
     if (badge) {
       badge.textContent = String(unread);
       badge.hidden = unread === 0;
+      badge.classList.toggle('pulse', unread > 0);
+    }
+    const readAll = document.getElementById('notifications-read-all');
+    if (readAll) {
+      readAll.hidden = unread === 0;
     }
     for (const listener of countListeners) {
       listener(unread);
@@ -123,7 +128,7 @@ const PPNotifications = (function () {
     if (!container || !window.bootstrap) {
       return;
     }
-    const toast = PP.el('div', 'toast align-items-center text-bg-light border-warning');
+    const toast = PP.el('div', 'toast align-items-center bg-white border-warning');
     toast.setAttribute('role', 'status');
     toast.setAttribute('aria-live', 'polite');
     const row = PP.el('div', 'd-flex');
@@ -189,6 +194,21 @@ const PPNotifications = (function () {
     const panel = document.getElementById('notifications-panel');
     if (panel) {
       panel.addEventListener('show.bs.offcanvas', loadList);
+    }
+    const readAll = document.getElementById('notifications-read-all');
+    if (readAll) {
+      readAll.addEventListener('click', async () => {
+        PP.busy(readAll, true);
+        try {
+          await PP.api('/notifications/read-all', { method: 'PUT' });
+          setCount(0);
+          await loadList();
+        } catch (error) {
+          PP.toast(error.message, 'danger');
+        }
+        PP.busy(readAll, false);
+        readAll.hidden = unread === 0;
+      });
     }
     try {
       const result = await PP.api('/notifications/unread-count');

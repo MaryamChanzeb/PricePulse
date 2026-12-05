@@ -7,8 +7,10 @@ import com.pricepulse.model.Product;
 import com.pricepulse.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,4 +47,14 @@ public interface PriceObservationRepository extends JpaRepository<PriceObservati
     /** FR-39: rows of [store id, number of observations]. */
     @Query("select p.store.id, count(o) from PriceObservation o join o.product p group by p.store.id")
     List<Object[]> countObservationsPerStore();
+
+    /** Product search: the newest observation with this status of each of the given products (one query). */
+    @Query("""
+            select o from PriceObservation o
+            where o.product.id in :ids and o.status = :status
+              and o.observedAt = (select max(o2.observedAt) from PriceObservation o2
+                                  where o2.product = o.product and o2.status = :status)
+            """)
+    List<PriceObservation> findLatestForProducts(@Param("ids") Collection<Long> ids,
+                                                 @Param("status") ObservationStatus status);
 }

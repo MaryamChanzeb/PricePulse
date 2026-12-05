@@ -184,6 +184,114 @@ const PP = (function () {
     container.appendChild(box);
   }
 
+  // Busy button: spinner, disabled, aria-busy (css .is-busy). busy(button, false) restores it.
+  function busy(button, on) {
+    if (!button) {
+      return;
+    }
+    button.disabled = on;
+    button.classList.toggle('is-busy', on);
+    button.setAttribute('aria-busy', String(on));
+  }
+
+  // Slide-in toast in the bottom corner (#toast-area). type: success, info, warning or danger.
+  function toast(message, type, title) {
+    const area = document.getElementById('toast-area');
+    if (!area) {
+      return;
+    }
+    const box = el('div', 'pp-toast pp-toast-' + (type || 'success'));
+    box.setAttribute('role', type === 'danger' ? 'alert' : 'status');
+    const body = el('div', 'flex-grow-1');
+    if (title) {
+      body.appendChild(el('strong', 'd-block', title));
+    }
+    body.appendChild(el('span', null, message));
+    const close = el('button', 'btn-close btn-close-sm ms-2');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close');
+    box.append(body, close);
+    area.appendChild(box);
+    const hide = () => {
+      box.classList.add('leaving');
+      setTimeout(() => box.remove(), 220);
+    };
+    close.addEventListener('click', hide);
+    setTimeout(hide, 6000);
+  }
+
+  // CSV download made in the browser. Cells that a spreadsheet would run as a formula (=, +, -, @) get a ' first.
+  function downloadCsv(fileName, rows) {
+    const cell = (value) => {
+      let text = value === null || value === undefined ? '' : String(value);
+      if (/^[=+\-@\t\r]/.test(text)) {
+        text = "'" + text;
+      }
+      return /[",\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    };
+    const csv = rows.map((row) => row.map(cell).join(',')).join('\r\n');
+    const link = el('a');
+    link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(link.href);
+      link.remove();
+    }, 0);
+  }
+
+  // Confidence of a verdict (HIGH / MEDIUM / EARLY), with the signals as a tooltip and for screen readers.
+  const CONFIDENCE = {
+    HIGH: { label: 'High confidence', css: 'pp-conf-high' },
+    MEDIUM: { label: 'Medium confidence', css: 'pp-conf-medium' },
+    EARLY: { label: 'Early tracking', css: 'pp-conf-early' }
+  };
+
+  function confidenceBadge(confidence) {
+    if (!confidence || !CONFIDENCE[confidence.level]) {
+      return null;
+    }
+    const info = CONFIDENCE[confidence.level];
+    const badge = el('span', 'pp-conf ' + info.css, info.label);
+    const signals = (confidence.signals || []).join(' ');
+    if (signals) {
+      badge.title = signals;
+      badge.setAttribute('aria-label', info.label + '. ' + signals);
+    }
+    return badge;
+  }
+
+  // "Verified Deal Card": a short text about the verdict that the shopper can share or paste anywhere.
+  async function shareDeal(deal) {
+    const lines = [
+      'Price Pulse check: ' + verdictInfo(deal.verdict).label,
+      deal.title + ' at ' + deal.storeName + ': ' + rupees(deal.price)
+    ];
+    if (deal.realDiscountPct !== null && deal.realDiscountPct !== undefined) {
+      lines.push('Real discount: ' + percent(deal.realDiscountPct) + ' vs the 30-day median'
+        + (deal.claimedDiscountPct !== null && deal.claimedDiscountPct !== undefined
+          ? ' (store claims ' + percent(deal.claimedDiscountPct) + ')' : ''));
+    }
+    if (deal.confidence && CONFIDENCE[deal.confidence.level]) {
+      lines.push(CONFIDENCE[deal.confidence.level].label + ', checked ' + new Date().toLocaleDateString('en-GB'));
+    }
+    const url = safeUrl(deal.url);
+    const text = lines.join('\n');
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Price Pulse deal check', text: text, url: url || undefined });
+        return 'shared';
+      } catch (cancelled) {
+        if (cancelled && cancelled.name === 'AbortError') {
+          return 'cancelled';
+        }
+      }
+    }
+    await navigator.clipboard.writeText(url ? text + '\n' + url : text);
+    return 'copied';
+  }
+
   // Fills the navbar user name and wires the Log out button (pages with a navbar).
   function setupNavbar(current) {
     const name = document.getElementById('nav-user-name');
@@ -198,6 +306,7 @@ const PP = (function () {
 
   return {
     ApiError, api, session, saveSession, clearSession, logout, requireLogin, HANDOVER_KEY,
-    el, rupees, percent, verdictInfo, verdictBadge, safeUrl, timeAgo, showAlert, setupNavbar
+    el, rupees, percent, verdictInfo, verdictBadge, safeUrl, timeAgo, showAlert, setupNavbar,
+    busy, toast, downloadCsv, confidenceBadge, shareDeal
   };
 })();

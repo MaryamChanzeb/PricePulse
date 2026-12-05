@@ -10,6 +10,7 @@ import com.pricepulse.repository.PriceObservationRepository;
 import com.pricepulse.repository.ProductRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.pricepulse.rules.VerdictConfidence;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -26,6 +27,7 @@ class ProductServiceTest {
     @Mock private ProductRepository productRepository;
     @Mock private PriceObservationRepository observationRepository;
     @Mock private DiscountVerdictRepository verdictRepository;
+    @Mock private VerdictConfidence confidence;
     @InjectMocks private ProductService productService;
 
     @Test

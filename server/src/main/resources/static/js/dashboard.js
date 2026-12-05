@@ -1,6 +1,6 @@
-// Shopper dashboard (wireframe Screen 2): the full watchlist (FR-33) and the alerts feed (FR-30 to FR-32).
-// Two sections on one page, chosen by the address: dashboard.html#watchlist (default) or dashboard.html#alerts,
-// so the extension can open either one directly. All text goes in with textContent (titles come from shops).
+// Shopper dashboard (wireframe Screen 2): the full watchlist (FR-33), the cross-store Compare search and the
+// alerts feed (FR-30 to FR-32). Three sections on one page, chosen by the address: dashboard.html#watchlist
+// (default), #compare or #alerts, so the extension can open any of them directly. All text goes in with textContent (titles come from shops).
 (function () {
   'use strict';
 
@@ -10,7 +10,9 @@
   }
   PP.setupNavbar(current);
   const pageAlert = document.getElementById('page-alert');
-  const SECTIONS = ['watchlist', 'alerts'];
+  const SECTIONS = ['watchlist', 'compare', 'alerts'];
+  let watchItems = [];
+  let compareLoaded = false;
   const SVG = 'http://www.w3.org/2000/svg';
 
   // ---------- sections (#watchlist / #alerts) ----------
@@ -36,8 +38,14 @@
         }
       }
     }
+    const shown = document.getElementById('section-' + name);
+    shown.classList.remove('pp-section-enter');
+    void shown.offsetWidth; // restart the short entry animation
+    shown.classList.add('pp-section-enter');
     if (name === 'alerts') {
       loadAlerts();
+    } else if (name === 'compare' && !compareLoaded) {
+      runCompare();
     }
   }
 
@@ -148,6 +156,7 @@
     input.step = '1';
     input.inputMode = 'numeric';
     input.value = String(Math.round(Number(item.targetPrice)));
+    input.style.maxWidth = '140px';
     const save = PP.el('button', 'btn btn-sm btn-pp', 'Save');
     save.type = 'submit';
     const cancel = PP.el('button', 'btn btn-sm btn-link', 'Cancel');
@@ -155,7 +164,48 @@
     cancel.addEventListener('click', onCancel);
     const error = PP.el('div', 'small text-danger w-100');
     error.setAttribute('role', 'alert');
-    form.append(label, input, save, cancel, error);
+
+    // Quick choices from the current price: presets (-5%, -10%, -20%) and a slider from 50% to 100% of it.
+    const extras = PP.el('div', 'w-100');
+    const base = item.currentPrice !== null ? Number(item.currentPrice) : null;
+    if (base) {
+      const presets = PP.el('div', 'pp-presets mb-2');
+      presets.setAttribute('role', 'group');
+      presets.setAttribute('aria-label', 'Quick targets below the current price');
+      const slider = PP.el('input', 'form-range');
+      slider.type = 'range';
+      slider.min = String(Math.max(1, Math.round(base * 0.5)));
+      slider.max = String(Math.round(base));
+      slider.step = '1';
+      slider.setAttribute('aria-label', 'Target price slider');
+      const sliderText = PP.el('small', 'pp-muted d-block');
+      const sync = (value, from) => {
+        const rounded = Math.round(value);
+        if (from !== 'input') { input.value = String(rounded); }
+        if (from !== 'slider') { slider.value = String(rounded); }
+        const below = Math.round((1 - rounded / base) * 100);
+        sliderText.textContent = PP.rupees(rounded) + (below > 0 ? ' — ' + below + '% below today\'s ' + PP.rupees(base)
+          : ' — not below today\'s price');
+        for (const chip of presets.children) {
+          chip.classList.toggle('active', Number(chip.dataset.value) === rounded);
+        }
+      };
+      for (const off of [5, 10, 20]) {
+        const chip = PP.el('button', 'pp-preset', '−' + off + '%');
+        chip.type = 'button';
+        chip.dataset.value = String(Math.round(base * (100 - off) / 100));
+        chip.setAttribute('aria-label', 'Target ' + off + ' percent below today: ' + PP.rupees(Number(chip.dataset.value)));
+        chip.addEventListener('click', () => sync(Number(chip.dataset.value)));
+        presets.appendChild(chip);
+      }
+      slider.addEventListener('input', () => sync(Number(slider.value), 'slider'));
+      input.addEventListener('input', () => {
+        if (Number(input.value) > 0) { sync(Number(input.value), 'input'); }
+      });
+      extras.append(presets, slider, sliderText);
+      sync(Number(input.value));
+    }
+    form.append(label, extras, input, save, cancel, error);
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const value = Number(input.value);
@@ -164,12 +214,12 @@
         input.focus();
         return;
       }
-      save.disabled = true;
+      PP.busy(save, true);
       try {
         await PP.api('/watchlist/' + encodeURIComponent(item.id), { method: 'PUT', body: { targetPrice: value } });
-        onSaved();
+        onSaved(value);
       } catch (failure) {
-        save.disabled = false;
+        PP.busy(save, false);
         error.textContent = failure.message;
       }
     });
@@ -244,10 +294,13 @@
     edit.setAttribute('aria-label', 'Edit the target price of ' + item.title);
     const details = PP.el('a', 'btn btn-sm btn-outline-pp', 'Price history');
     details.href = 'product.html?id=' + encodeURIComponent(item.productId);
+    const compare = PP.el('button', 'btn btn-sm btn-outline-pp', 'Compare stores');
+    compare.type = 'button';
+    compare.setAttribute('aria-expanded', 'false');
     const remove = PP.el('button', 'btn btn-sm btn-outline-danger ms-auto', 'Remove');
     remove.type = 'button';
     remove.setAttribute('aria-label', 'Remove ' + item.title + ' from your watchlist');
-    actions.append(edit, details, remove);
+    actions.append(edit, details, compare, remove);
 
     const editArea = PP.el('div', 'mt-2');
     edit.addEventListener('click', () => {
@@ -256,9 +309,8 @@
         edit.focus();
         return;
       }
-      editArea.appendChild(editTargetForm(item, () => {
-        PP.showAlert(pageAlert, 'New target for ' + item.title + ': '
-          + PP.rupees(Number(editArea.querySelector('input').value)) + '. The alert is on again.', 'success');
+      editArea.appendChild(editTargetForm(item, (value) => {
+        PP.toast('New target for ' + item.title + ': ' + PP.rupees(value) + '. The alert is on again.', 'success', 'Target saved');
         loadWatchlist();
       }, () => {
         editArea.replaceChildren();
@@ -266,21 +318,39 @@
       }));
     });
 
+    // Expandable "Compare stores": the same product at other stores, best price highlighted.
+    const expand = PP.el('div', 'pp-expand');
+    const expandInner = PP.el('div');
+    expand.appendChild(expandInner);
+    const compareId = 'compare-' + item.id;
+    expand.id = compareId;
+    compare.setAttribute('aria-controls', compareId);
+    compare.addEventListener('click', () => {
+      const open = !expand.classList.contains('open');
+      expand.classList.toggle('open', open);
+      compare.setAttribute('aria-expanded', String(open));
+      if (open && !expandInner.firstChild) {
+        PPCompare.load(expandInner, { productId: item.productId, title: item.title, storeName: item.storeName,
+          price: item.currentPrice, url: item.url });
+      }
+    });
+
     remove.addEventListener('click', async () => {
       if (!window.confirm('Remove "' + item.title + '" from your watchlist?')) {
         return;
       }
-      remove.disabled = true;
+      PP.busy(remove, true);
       try {
         await PP.api('/watchlist/' + encodeURIComponent(item.id), { method: 'DELETE' });
+        PP.toast(item.title + ' is no longer on your watchlist.', 'info', 'Removed');
         await loadWatchlist();
       } catch (error) {
-        remove.disabled = false;
+        PP.busy(remove, false);
         PP.showAlert(pageAlert, error.message);
       }
     });
 
-    box.append(head, prices, status, trend, actions, editArea);
+    box.append(head, prices, status, trend, actions, expand, editArea);
     column.appendChild(box);
     return column;
   }
@@ -296,6 +366,8 @@
       return;
     }
     document.getElementById('watchlist-loading').hidden = true;
+    watchItems = items;
+    document.getElementById('btn-export-watchlist').hidden = items.length === 0;
     document.getElementById('stat-watching').textContent = String(items.length);
     document.getElementById('stat-reached').textContent = String(items.filter(reachedTarget).length);
     document.getElementById('stat-early').textContent =
@@ -305,6 +377,161 @@
     const sorted = items.slice().sort((a, b) => Number(reachedTarget(b)) - Number(reachedTarget(a)));
     list.replaceChildren(...sorted.map(card));
   }
+
+  document.getElementById('btn-export-watchlist').addEventListener('click', () => {
+    const rows = [['Product', 'Store', 'Current price (Rs)', 'Target price (Rs)', '30-day lowest (Rs)',
+      '30-day highest (Rs)', 'Verdict', 'Price checks', 'Days tracked', 'Alert armed', 'Product page']];
+    for (const item of watchItems) {
+      rows.push([item.title, item.storeName, item.currentPrice, item.targetPrice, item.lowest30Days,
+        item.highest30Days, item.verdict === 'NOT_ENOUGH_DATA' ? 'Early Tracking' : PP.verdictInfo(item.verdict).label,
+        item.priceChecks, item.daysTracked, item.alertArmed ? 'yes' : 'no', PP.safeUrl(item.url) || '']);
+    }
+    PP.downloadCsv('pricepulse-watchlist-' + new Date().toISOString().slice(0, 10) + '.csv', rows);
+    PP.toast(watchItems.length + ' products exported.', 'success', 'CSV ready');
+  });
+
+  // ---------- compare (search every tracked product) ----------
+
+  const compareForm = document.getElementById('compare-form');
+  const compareQuery = document.getElementById('compare-query');
+  const compareStore = document.getElementById('compare-store');
+  const compareSort = document.getElementById('compare-sort');
+  const compareResults = document.getElementById('compare-results');
+  const compareSummary = document.getElementById('compare-summary');
+  let compareVerdict = '';
+  let compareRequest = 0;
+
+  function resultCard(product) {
+    const column = PP.el('div', 'col');
+    const box = PP.el('article', 'pp-card pp-result-card h-100');
+    box.setAttribute('aria-label', product.title);
+    const head = PP.el('div', 'd-flex gap-3 align-items-start');
+    const imageUrl = PP.safeUrl(product.imageUrl);
+    if (imageUrl) {
+      const image = PP.el('img', 'pp-thumb');
+      image.src = imageUrl;
+      image.alt = '';
+      image.loading = 'lazy';
+      head.appendChild(image);
+    } else {
+      head.appendChild(PP.el('div', 'pp-thumb', 'No image'));
+    }
+    const names = PP.el('div', 'min-w-0');
+    const title = PP.el('a', 'pp-card-title d-block', product.title);
+    title.href = 'product.html?id=' + encodeURIComponent(product.productId);
+    names.appendChild(title);
+    names.appendChild(PP.el('small', 'pp-muted d-block', product.storeName + ' • checked ' + PP.timeAgo(product.lastSeen)));
+    head.appendChild(names);
+
+    const priceLine = PP.el('div', 'd-flex flex-wrap align-items-baseline justify-content-between gap-2');
+    const price = PP.el('div');
+    price.appendChild(PP.el('span', 'pp-result-price', PP.rupees(product.latestPrice)));
+    if (product.claimedOriginalPrice !== null && Number(product.claimedOriginalPrice) > Number(product.latestPrice)) {
+      price.appendChild(PP.el('span', 'pp-strike', PP.rupees(product.claimedOriginalPrice)));
+    }
+    priceLine.appendChild(price);
+    priceLine.appendChild(product.verdict === 'NOT_ENOUGH_DATA'
+      ? PP.el('span', 'pp-verdict pp-verdict-early', 'Early Tracking') : PP.verdictBadge(product.verdict));
+
+    const actions = PP.el('div', 'd-flex flex-wrap gap-2 mt-auto');
+    const history = PP.el('a', 'btn btn-sm btn-outline-pp', 'Price history');
+    history.href = 'product.html?id=' + encodeURIComponent(product.productId);
+    const compare = PP.el('button', 'btn btn-sm btn-pp', 'Compare stores');
+    compare.type = 'button';
+    compare.setAttribute('aria-expanded', 'false');
+    actions.append(history, compare);
+    const expand = PP.el('div', 'pp-expand');
+    const inner = PP.el('div');
+    expand.appendChild(inner);
+    expand.id = 'result-compare-' + product.productId;
+    compare.setAttribute('aria-controls', expand.id);
+    compare.addEventListener('click', () => {
+      const open = !expand.classList.contains('open');
+      expand.classList.toggle('open', open);
+      compare.setAttribute('aria-expanded', String(open));
+      if (open && !inner.firstChild) {
+        PPCompare.load(inner, { productId: product.productId, title: product.title, storeName: product.storeName,
+          price: product.latestPrice, url: product.url });
+      }
+    });
+    box.append(head, priceLine, actions, expand);
+    column.appendChild(box);
+    return column;
+  }
+
+  async function runCompare() {
+    compareLoaded = true;
+    const request = ++compareRequest; // only the newest answer is shown
+    const params = new URLSearchParams();
+    if (compareQuery.value.trim()) { params.set('q', compareQuery.value.trim()); }
+    if (compareStore.value) { params.set('store', compareStore.value); }
+    if (compareVerdict) { params.set('verdict', compareVerdict); }
+    params.set('sort', compareSort.value);
+    compareSummary.textContent = 'Searching…';
+    compareResults.replaceChildren(...[1, 2, 3].map(() => {
+      const column = PP.el('div', 'col');
+      column.appendChild(PP.el('div', 'pp-skeleton'));
+      return column;
+    }));
+    let products;
+    try {
+      products = await PP.api('/products/search?' + params.toString());
+    } catch (error) {
+      if (request === compareRequest) {
+        compareResults.replaceChildren();
+        compareSummary.textContent = error.message;
+      }
+      return;
+    }
+    if (request !== compareRequest) {
+      return;
+    }
+    if (!compareStore.value) {
+      // fill the store list from what exists (keeps the chosen store)
+      const stores = [...new Set(products.map((product) => product.storeName))].sort();
+      const known = [...compareStore.options].map((option) => option.value);
+      for (const store of stores) {
+        if (!known.includes(store)) {
+          const option = PP.el('option', null, store);
+          option.value = store;
+          compareStore.appendChild(option);
+        }
+      }
+    }
+    compareSummary.textContent = products.length === 0
+      ? 'No tracked product matches. Open the product page with the extension once and it is tracked from then on.'
+      : products.length + ' product' + (products.length === 1 ? '' : 's') + ' found.';
+    compareResults.replaceChildren(...products.map(resultCard));
+  }
+
+  compareForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    runCompare();
+  });
+  compareStore.addEventListener('change', runCompare);
+  compareSort.addEventListener('change', runCompare);
+  for (const chip of document.querySelectorAll('#compare-chips [data-verdict]')) {
+    chip.addEventListener('click', () => {
+      compareVerdict = chip.getAttribute('data-verdict');
+      for (const other of document.querySelectorAll('#compare-chips [data-verdict]')) {
+        other.setAttribute('aria-pressed', String(other === chip));
+      }
+      runCompare();
+    });
+  }
+
+  // Hero quick check: words or a page address go to the Compare section.
+  document.getElementById('hero-search').addEventListener('submit', (event) => {
+    event.preventDefault();
+    compareQuery.value = document.getElementById('hero-query').value.trim();
+    compareLoaded = false;
+    if (window.location.hash === '#compare') {
+      runCompare();
+    } else {
+      window.location.hash = 'compare'; // showSection runs the search
+    }
+    document.getElementById('section-compare').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 
   // ---------- alerts feed ----------
 
@@ -361,14 +588,15 @@
 
   document.getElementById('btn-read-all').addEventListener('click', async (event) => {
     const button = event.currentTarget;
-    button.disabled = true;
+    PP.busy(button, true);
     try {
-      await PP.api('/notifications/read-all', { method: 'PUT' });
+      const result = await PP.api('/notifications/read-all', { method: 'PUT' });
       await loadAlerts();
+      PP.toast((result && result.marked) + ' alert' + (result && result.marked === 1 ? '' : 's') + ' marked as read.', 'success');
     } catch (error) {
       PP.showAlert(pageAlert, error.message);
     }
-    button.disabled = false;
+    PP.busy(button, false);
   });
 
   // unread number on the Alerts tab and in the summary tile

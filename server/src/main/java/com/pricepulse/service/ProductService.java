@@ -3,9 +3,11 @@ package com.pricepulse.service;
 import com.pricepulse.dto.ComparisonResponse;
 import com.pricepulse.dto.EarlyTrackingResponse;
 import com.pricepulse.dto.ProductHistoryResponse;
+import com.pricepulse.dto.ProductSummaryResponse;
 import com.pricepulse.dto.VerdictResponse;
 import com.pricepulse.exception.ProductNotFoundException;
 import com.pricepulse.exception.ValidationException;
+import com.pricepulse.model.DiscountVerdict;
 import com.pricepulse.model.ObservationStatus;
 import com.pricepulse.model.PriceObservation;
 import com.pricepulse.model.Product;
@@ -13,10 +15,12 @@ import com.pricepulse.model.Verdict;
 import com.pricepulse.repository.DiscountVerdictRepository;
 import com.pricepulse.repository.PriceObservationRepository;
 import com.pricepulse.repository.ProductRepository;
+import com.pricepulse.rules.ConfidenceFinding;
 import com.pricepulse.rules.EarlyDiscountCheck;
 import com.pricepulse.rules.EarlyFinding;
 import com.pricepulse.rules.PricePoint;
 import com.pricepulse.rules.RuleConfig;
+import com.pricepulse.rules.VerdictConfidence;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +29,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,14 +53,17 @@ public class ProductService {
     private final PriceObservationRepository observationRepository;
     private final DiscountVerdictRepository verdictRepository;
     private final EarlyDiscountCheck earlyCheck;
+    private final VerdictConfidence confidence;
     private final RuleConfig config;
 
     public ProductService(ProductRepository productRepository, PriceObservationRepository observationRepository,
-                          DiscountVerdictRepository verdictRepository, EarlyDiscountCheck earlyCheck, RuleConfig config) {
+                          DiscountVerdictRepository verdictRepository, EarlyDiscountCheck earlyCheck,
+                          VerdictConfidence confidence, RuleConfig config) {
         this.productRepository = productRepository;
         this.observationRepository = observationRepository;
         this.verdictRepository = verdictRepository;
         this.earlyCheck = earlyCheck;
+        this.confidence = confidence;
         this.config = config;
     }
 
@@ -65,7 +73,33 @@ public class ProductService {
         VerdictResponse latest = verdictRepository.findFirstByProductOrderByCreatedAtDesc(product)
                 .map(VerdictResponse::from)
                 .orElse(VerdictResponse.notAnalysedYet(product.getId()));
-        return withEarlyTracking(latest, product);
+        return withDetails(latest, product);
+    }
+
+    /**
+     * Everything the popup and the product page show under a verdict: the cold-start details (NOT_ENOUGH_DATA only)
+     * and the confidence (HIGH / MEDIUM / EARLY, VerdictConfidence).
+     */
+    @Transactional
+    public VerdictResponse withDetails(VerdictResponse verdict, Product product) {
+        if (verdict == null) {
+            return null;
+        }
+        VerdictResponse detailed = withEarlyTracking(verdict, product);
+        List<PriceObservation> accepted = observationRepository
+                .findByProductAndStatusOrderByObservedAtDesc(product, ObservationStatus.ACCEPTED);
+        long historyDays = accepted.isEmpty() ? 0
+                : Math.max(0, Duration.between(accepted.get(accepted.size() - 1).getObservedAt(), Instant.now()).toDays());
+        BigDecimal current = accepted.isEmpty() ? null : accepted.get(0).getPrice();
+        List<BigDecimal> otherPrices = new ArrayList<>();
+        if (verdict.verdict() != Verdict.NOT_ENOUGH_DATA) {
+            for (ComparisonResponse other : compare(product)) {
+                otherPrices.add(other.latestPrice());
+            }
+        }
+        ConfidenceFinding finding = confidence.assess(verdict.verdict(), accepted.size(), historyDays, current,
+                verdict.claimedDiscountPct(), otherPrices);
+        return detailed.withConfidence(finding);
     }
 
     /**
@@ -178,6 +212,90 @@ public class ProductService {
         }
         result.sort(Comparator.comparing(ComparisonResponse::latestPrice));
         return result.size() > MAX_COMPARISONS ? result.subList(0, MAX_COMPARISONS) : result;
+    }
+
+    /** The most products one search returns. */
+    static final int MAX_SEARCH_RESULTS = 60;
+
+    /**
+     * GET /api/products/search: the dashboard's Compare tab. Every filter is optional.
+     * @param query   words of the title, or a pasted product page address
+     * @param store   store name (exact, any case)
+     * @param verdict GENUINE, INFLATED (both inflated verdicts), PERPETUAL or EARLY (not enough history yet)
+     * @param sort    "lowest" (cheapest first), "highest" or "newest" (default: newest price check first)
+     * Only products with at least one accepted price are listed. Three queries in total, whatever the result size.
+     */
+    public List<ProductSummaryResponse> search(String query, String store, String verdict, String sort) {
+        String words = query == null ? "" : query.trim();
+        List<Product> candidates;
+        if (words.matches("(?i)https?://.+")) {
+            candidates = productRepository.findTop20ByUrlStartingWith(words.replaceAll("[?#].*$", ""));
+        } else if (words.length() >= 2) {
+            candidates = productRepository.findTop100ByTitleContainingIgnoreCase(words);
+        } else if (words.isEmpty()) {
+            candidates = productRepository.findTop200ByOrderByIdDesc();
+        } else {
+            throw new ValidationException("Type at least 2 letters to search");
+        }
+        String storeName = store == null ? "" : store.trim();
+        Map<Long, Product> products = new LinkedHashMap<>();
+        for (Product product : candidates) {
+            if (storeName.isEmpty() || product.getStore().getName().equalsIgnoreCase(storeName)) {
+                products.put(product.getId(), product);
+            }
+        }
+        if (products.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, PriceObservation> latestPrices = new HashMap<>();
+        for (PriceObservation each : observationRepository.findLatestForProducts(products.keySet(), ObservationStatus.ACCEPTED)) {
+            latestPrices.put(each.getProduct().getId(), each);
+        }
+        Map<Long, Verdict> verdicts = new HashMap<>();
+        for (DiscountVerdict each : verdictRepository.findLatestForProducts(products.keySet())) {
+            verdicts.put(each.getProduct().getId(), each.getVerdict());
+        }
+
+        List<ProductSummaryResponse> result = new ArrayList<>();
+        for (Product product : products.values()) {
+            PriceObservation latest = latestPrices.get(product.getId());
+            if (latest == null) {
+                continue; // never had an accepted price: nothing to compare
+            }
+            Verdict productVerdict = verdicts.getOrDefault(product.getId(), Verdict.NOT_ENOUGH_DATA);
+            if (!matchesVerdictFilter(productVerdict, verdict)) {
+                continue;
+            }
+            result.add(new ProductSummaryResponse(product.getId(), product.getTitle(), product.getStore().getName(),
+                    product.getUrl(), product.getImageUrl(), latest.getPrice(), latest.getClaimedOriginalPrice(),
+                    productVerdict, latest.getObservedAt()));
+        }
+        result.sort(searchOrder(sort));
+        return result.size() > MAX_SEARCH_RESULTS ? result.subList(0, MAX_SEARCH_RESULTS) : result;
+    }
+
+    static boolean matchesVerdictFilter(Verdict verdict, String filter) {
+        if (filter == null || filter.isBlank() || filter.equalsIgnoreCase("ALL")) {
+            return true;
+        }
+        return switch (filter.trim().toUpperCase(Locale.ROOT)) {
+            case "GENUINE" -> verdict == Verdict.GENUINE;
+            case "INFLATED" -> verdict == Verdict.INFLATED_ORIGINAL || verdict == Verdict.PRICE_HIKE_BEFORE_SALE;
+            case "PERPETUAL" -> verdict == Verdict.PERPETUAL_SALE;
+            case "EARLY" -> verdict == Verdict.NOT_ENOUGH_DATA;
+            default -> throw new ValidationException("verdict must be GENUINE, INFLATED, PERPETUAL or EARLY");
+        };
+    }
+
+    static Comparator<ProductSummaryResponse> searchOrder(String sort) {
+        String order = sort == null || sort.isBlank() ? "newest" : sort.trim().toLowerCase(Locale.ROOT);
+        return switch (order) {
+            case "lowest" -> Comparator.comparing(ProductSummaryResponse::latestPrice);
+            case "highest" -> Comparator.comparing(ProductSummaryResponse::latestPrice).reversed();
+            case "newest" -> Comparator.comparing(ProductSummaryResponse::lastSeen).reversed();
+            default -> throw new ValidationException("sort must be lowest, highest or newest");
+        };
     }
 
     /** "Haier 20L Solo Microwave Oven HMW-20SKB!" -> {haier, 20l, solo, microwave, oven, hmw, 20skb} */

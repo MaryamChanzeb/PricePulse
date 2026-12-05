@@ -16,6 +16,7 @@ import com.pricepulse.repository.PriceObservationRepository;
 import com.pricepulse.repository.ProductRepository;
 import com.pricepulse.rules.EarlyAssessment;
 import com.pricepulse.rules.EarlyDiscountCheck;
+import com.pricepulse.rules.VerdictConfidence;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,7 +56,7 @@ class ProductEarlyTrackingTest {
     @BeforeEach
     void setUp() {
         service = new ProductService(productRepository, observationRepository, verdictRepository,
-                new EarlyDiscountCheck(TestRules.defaults()), TestRules.defaults());
+                new EarlyDiscountCheck(TestRules.defaults()), new VerdictConfidence(TestRules.defaults()), TestRules.defaults());
         speaker = product(1L, store(1L, "Sample Store", "localhost:8080"), "Bluetooth Speaker Mini");
         speakerElsewhere = product(2L, store(2L, "Sample Store 2", "127.0.0.1:8080"), "Bluetooth Speaker Mini");
         when(productRepository.findById(1L)).thenReturn(Optional.of(speaker));

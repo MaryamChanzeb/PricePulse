@@ -89,7 +89,7 @@ public class ObservationService {
             return new ObservationResponse(recent.get().getId(), product.getId(), product.getTitle(),
                     recent.get().getStatus(), true,
                     "You already recorded this product in the last " + rules.duplicateWindowHours() + " hours",
-                    productService.withEarlyTracking(latestVerdict(product), product));
+                    productService.withDetails(latestVerdict(product), product));
         }
 
         BigDecimal previousPrice = observationRepository
@@ -106,7 +106,7 @@ public class ObservationService {
         if (!saved.isAccepted()) {
             return new ObservationResponse(saved.getId(), product.getId(), product.getTitle(), saved.getStatus(), false,
                     "This price changed by more than " + rules.flagChangePercent() + "% and is held for review",
-                    productService.withEarlyTracking(latestVerdict(product), product));
+                    productService.withDetails(latestVerdict(product), product));
         }
         // Only an accepted observation may update the product's title, link and image (bug B5):
         // a suspicious, flagged request must not be able to rename a product for everybody.
@@ -123,7 +123,7 @@ public class ObservationService {
             watchlistService.notifyHistoryReady(product, verdict.verdict()); // "Watch Price & Track": history is ready
         }
         return new ObservationResponse(saved.getId(), product.getId(), product.getTitle(), saved.getStatus(), false,
-                "Price recorded", productService.withEarlyTracking(verdict, product));
+                "Price recorded", productService.withDetails(verdict, product));
     }
 
     // ---------- validation (FR-07, FR-10) ----------

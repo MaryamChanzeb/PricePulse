@@ -5,7 +5,9 @@ import com.pricepulse.model.PriceObservation;
 import com.pricepulse.model.Product;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,4 +22,12 @@ public interface DiscountVerdictRepository extends JpaRepository<DiscountVerdict
     /** FR-39: rows of [store id, verdict, number of verdicts]. */
     @Query("select p.store.id, v.verdict, count(v) from DiscountVerdict v join v.product p group by p.store.id, v.verdict")
     List<Object[]> countVerdictsPerStore();
+
+    /** Product search: the latest verdict of each of the given products (one query). */
+    @Query("""
+            select v from DiscountVerdict v
+            where v.product.id in :ids
+              and v.createdAt = (select max(v2.createdAt) from DiscountVerdict v2 where v2.product = v.product)
+            """)
+    List<DiscountVerdict> findLatestForProducts(@Param("ids") Collection<Long> ids);
 }

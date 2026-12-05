@@ -2,6 +2,7 @@ package com.pricepulse.controller;
 
 import com.pricepulse.dto.ComparisonResponse;
 import com.pricepulse.dto.ProductHistoryResponse;
+import com.pricepulse.dto.ProductSummaryResponse;
 import com.pricepulse.dto.VerdictResponse;
 import com.pricepulse.service.ProductService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,9 +13,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** GET /api/products/{id}/verdict, /history?days= (SDS 6) and /compare (cross-store comparison). Shopper role. */
+/**
+ * GET /api/products/{id}/verdict, /history?days= (SDS 6), /compare (cross-store comparison)
+ * and /api/products/search (the dashboard's Compare tab). Shopper role.
+ */
 @RestController
-@RequestMapping("/api/products/{id}")
+@RequestMapping("/api/products")
 public class ProductController {
 
     private final ProductService productService;
@@ -23,20 +27,29 @@ public class ProductController {
         this.productService = productService;
     }
 
-    @GetMapping("/verdict")
+    @GetMapping("/{id}/verdict")
     public VerdictResponse verdict(@PathVariable("id") Long productId) {
         return productService.latestVerdict(productId);
     }
 
-    @GetMapping("/history")
+    @GetMapping("/{id}/history")
     public ProductHistoryResponse history(@PathVariable("id") Long productId,
                                           @RequestParam(name = "days", defaultValue = "30") int days) {
         return productService.history(productId, days);
     }
 
     /** The same product at other stores, cheapest first. */
-    @GetMapping("/compare")
+    @GetMapping("/{id}/compare")
     public List<ComparisonResponse> compare(@PathVariable("id") Long productId) {
         return productService.compare(productId);
+    }
+
+    /** Search with optional filters, e.g. ?q=speaker&verdict=GENUINE&store=Daraz&sort=lowest */
+    @GetMapping("/search")
+    public List<ProductSummaryResponse> search(@RequestParam(name = "q", required = false) String query,
+                                               @RequestParam(name = "store", required = false) String store,
+                                               @RequestParam(name = "verdict", required = false) String verdict,
+                                               @RequestParam(name = "sort", required = false) String sort) {
+        return productService.search(query, store, verdict, sort);
     }
 }

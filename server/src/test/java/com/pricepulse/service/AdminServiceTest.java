@@ -156,7 +156,7 @@ class AdminServiceTest {
 
     @Test
     void onlyAnAdminCanReanalyseAndAProductWithoutAcceptedPricesGetsAClearAnswer() {
-        VerdictResponse genuine = new VerdictResponse(5L, Verdict.GENUINE, "test", null, null, null, null);
+        VerdictResponse genuine = new VerdictResponse(5L, Verdict.GENUINE, "test", null, null, null, null, null);
         when(automaticObservationService.reanalyse(5L)).thenReturn(Optional.of(genuine));
         when(automaticObservationService.reanalyse(6L)).thenReturn(Optional.empty());
 

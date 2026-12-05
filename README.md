@@ -13,6 +13,9 @@ Instructor: Engr. Saad Mazhar Khan
 - Reads the price on a shop's product page (Daraz built in; any other shop after you turn it on in the popup) and shows a verdict next to the price: **Genuine Deal**, **Inflated Discount** (inflated "was" price, or price raised before the sale), **Permanent Sale**, or, for a new product, **Early Tracking** (progress towards 3 checks over 7 days, a low-confidence first look at the discount, prices at other stores, and a one-click **Watch Price & Track**).
 - Keeps a shared price history built from what shoppers see, with checks against wrong prices (more than 60% change is held for an admin).
 - Lets shoppers watch products with a target price and sends **one** alert per price drop, live on the dashboard and as a number on the extension icon.
+- Says how sure each verdict is: **High** or **Medium confidence** (from history length, number of checks, other stores' prices and the size of the claimed discount) or **Early Tracking**.
+- Dashboard **Compare** tab: search every tracked product (or paste a page address), filter by verdict (Genuine Deals, Inflated Discounts, Permanent Sales, Early Tracking) and store, sort by lowest price, and open "Compare stores" with the **Best price** marked.
+- Exports the watchlist and a product's price history as CSV, and copies or shares a short "deal card" with the verdict.
 
 ## Technology
 Java 17, Spring Boot 3.5, Spring Data JPA, Spring Security (BCrypt, JWT), PostgreSQL on Supabase, JUnit 5, Mockito.
@@ -22,7 +25,7 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 - `server/` Spring Boot application (`Dockerfile` to put it online): `controller`, `service`, `repository`, `model`, `rules`, `exception`, `security`, `config`, `dto`; the dashboard and the Sample Store test pages are in `src/main/resources/static/`
 - `extension/` Chrome extension: `config.js` (server address), `manifest.json`, `background.js`, `content.js`, `adapters/`, `popup.*`
 - `database/` `schema.sql`, `seed.sql`, `seed_sample_history.sql` (labelled SAMPLE DATA for the Sample Store), `migrate-tracker.sql`, `test-history.sql` (SAMPLE DATA for five real products)
-- `docs/` proposal, SRS, SDS, wireframes, test table, refactoring
+- `docs/` proposal, SRS, SDS, wireframes, test table, refactoring, `api.md` (every REST endpoint)
 
 ## How it works (workflow)
 
@@ -93,6 +96,10 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 | Extension popup on a product page > Watch with a target above the price | "Watching..."; popup > **Watchlist** shows a summary; **Open full watchlist** opens http://localhost:8080/dashboard.html#watchlist already logged in |
 | Dashboard **Watchlist** | One card per product: now / target / 30-day lowest and highest, trend line with the target dashed, verdict or Early Tracking, Edit target, Price history, Remove; works on a phone |
 | A second account records a price at or below your target | Toast on the open dashboard within a second; a Chrome desktop notification and the icon number within 30 seconds (also with the popup closed); the alert is in the dashboard **Alerts** tab (Mark as read, Mark all as read) and the popup Alerts tab |
+| Dashboard **Edit target** | Quick choices −5% / −10% / −20% of today's price and a slider; "Target saved" toast |
+| Dashboard **Compare** (or type in the "Is that discount real?" box) | Products with price and verdict; chips filter by verdict, store list, sort by lowest price; **Compare stores** shows the same product at other stores with **Best price** |
+| Product page | Chart with 30/90 days, lowest (green) and highest (red) points, the claimed "was" price dashed; confidence badge with its reasons; **Share deal card**; **CSV**; other stores with the best price |
+| http://localhost:8080/api/health | `{"status":"UP","database":"UP","version":"1.0.0",...}` (503 when the database is down) |
 | Log in on http://localhost:8080/ with the ADMIN_EMAIL / ADMIN_PASSWORD account | Admin panel: flagged prices (approve/reject), stores (add, enable, disable), summary |
 | Stop the server, open the popup | "Price Pulse is offline"; store pages keep working |
 | Tests: `mvn test` in `server/` | All tests pass |
@@ -195,7 +202,8 @@ The server runs anywhere that runs a Docker image (Render, Railway, Fly.io); the
 2. **Extension** - in `extension/config.js` set `API_ORIGIN` to the server's address (for example
    `https://price-pulse.onrender.com`), add the same address followed by `/*` to `host_permissions` in
    `extension/manifest.json`, and reload the extension. The popup's "Open dashboard" link follows `API_ORIGIN`.
-3. **Check** - open the address in a browser (dashboard), log in from the popup, open a product page.
+3. **Check** - open `<address>/api/health` (should say `"database":"UP"`; set it as the host's health check path),
+   then the address itself (dashboard), log in from the popup, open a product page.
 
 Free hosts put the server to sleep after some minutes without visits; the first request then takes up to a minute,
 and the 6-hourly tracker only runs while the server is awake.
@@ -203,6 +211,7 @@ and the 6-hourly tracker only runs while the server is awake.
 ## Documents
 - Proposal, requirements, design and wireframes: `docs/` (PDF files)
 - Test table: `docs/test-table.md` - refactoring before and after: `docs/refactoring-before.md`, `docs/refactoring.md`
+- REST API: `docs/api.md`
 - Weekly progress: `PROGRESS_LOG.md`
 
 ## Screenshots
@@ -213,7 +222,7 @@ Taken on the Sample Store test pages (SAMPLE DATA) with a local test database.
 | ![Genuine Deal badge](docs/screenshots/badge-genuine.png) Genuine Deal | ![Inflated Discount badge](docs/screenshots/badge-inflated.png) Inflated Discount |
 | ![Permanent Sale badge](docs/screenshots/badge-perpetual.png) Permanent Sale | ![Early Tracking badge](docs/screenshots/badge-early.png) Early Tracking on a new product |
 | ![Popup](docs/screenshots/popup.png) Popup: verdict, last 30 days, other stores, Watch | ![Popup offline](docs/screenshots/popup-offline.png) Popup when the server is stopped (FR-42) |
-| ![Dashboard](docs/screenshots/dashboard.png) Dashboard: summary tiles and watchlist cards | ![Dashboard alerts](docs/screenshots/dashboard-alerts.png) Dashboard: alerts feed |
-| ![Watchlist card on a phone](docs/screenshots/dashboard-phone-card.png) A watchlist card on a phone | ![Product page](docs/screenshots/product.png) Product page: price chart and verdict |
+| ![Dashboard](docs/screenshots/dashboard.png) Dashboard: quick check, summary tiles and watchlist cards | ![Dashboard alerts](docs/screenshots/dashboard-alerts.png) Dashboard: alerts feed |
+| ![Watchlist card on a phone](docs/screenshots/dashboard-phone-card.png) A watchlist card on a phone | ![Product page](docs/screenshots/product.png) Product page: chart with lowest/highest, verdict with confidence, best price |
 | ![Popup watchlist summary](docs/screenshots/popup-watchlist.png) Popup: watchlist summary | ![Popup alerts](docs/screenshots/popup-alerts.png) Popup: alerts |
-| ![Admin panel](docs/screenshots/admin.png) Admin: flagged prices, stores, summary | |
+| ![Admin panel](docs/screenshots/admin.png) Admin: flagged prices, stores, summary | ![Compare tab](docs/screenshots/dashboard-compare.png) Dashboard: Compare tab with filters |

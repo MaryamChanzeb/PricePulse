@@ -55,7 +55,7 @@ public class SecurityConfig {
                         // The live stream (SSE) finishes in a second, internal "async" step of the SAME request,
                         // which was already checked; error pages are also internal. Let those steps through.
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/api/auth/signup", "/api/auth/login").permitAll()
+                        .requestMatchers("/api/auth/signup", "/api/auth/login", "/api/health").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").hasRole("SHOPPER")
                         .anyRequest().permitAll())

@@ -14,7 +14,7 @@
 
     <groupId>com.pricepulse</groupId>
     <artifactId>price-pulse-server</artifactId>
-    <version>0.1.0</version>
+    <version>1.0.0</version>
     <name>Price Pulse Server</name>
     <description>Fake discount detector and price alert server (SEL-311)</description>
 

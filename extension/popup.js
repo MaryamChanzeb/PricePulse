@@ -270,6 +270,14 @@ async function loadPageVerdict() {
   if (verdict.realDiscountPct !== null && verdict.realDiscountPct !== undefined) {
     parts.push('Real ' + percent(verdict.realDiscountPct));
   }
+  // Confidence of a real verdict (HIGH / MEDIUM), from history length, checks, other stores and the claim size.
+  const level = verdict.confidence && verdict.verdict !== 'NOT_ENOUGH_DATA' ? verdict.confidence.level : null;
+  if (level === 'HIGH' || level === 'MEDIUM') {
+    parts.push((level === 'HIGH' ? 'High' : 'Medium') + ' confidence');
+    byId('verdict-numbers').title = (verdict.confidence.signals || []).join(' ');
+  } else {
+    byId('verdict-numbers').removeAttribute('title');
+  }
   byId('verdict-numbers').textContent = parts.join(' | ');
   byId('verdict-reason').textContent = verdict.reason || '';
 

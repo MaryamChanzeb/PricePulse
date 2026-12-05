@@ -21,6 +21,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     /** Candidates for the cross-store comparison: products whose title contains a word (parameterised query). */
     List<Product> findTop100ByTitleContainingIgnoreCase(String word);
 
+    /** Product search without words: the newest products. */
+    List<Product> findTop200ByOrderByIdDesc();
+
+    /** Product search by a pasted page address (without "?query" or "#part"). */
+    List<Product> findTop20ByUrlStartingWith(String url);
+
     /**
      * Automatic tracker: products of enabled stores that someone watches or that a shopper saw recently,
      * and that the tracker has not tried since trackedBefore. Never tried first, then the longest-waiting.
