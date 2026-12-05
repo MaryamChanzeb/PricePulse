@@ -56,6 +56,7 @@ class WatchlistServiceTest {
     @Mock private PriceObservationRepository observationRepository;
     @Mock private DiscountVerdictRepository verdictRepository;
     @Mock private NotificationService notificationService;
+    @Mock private AlertEmailService alertEmails;
 
     private WatchlistService service;
     private Shopper sara;
@@ -65,7 +66,7 @@ class WatchlistServiceTest {
     void setUp() {
         service = new WatchlistService(watchItemRepository, productRepository, userRepository, observationRepository,
                 verdictRepository, List.of(new TargetPriceAlertRule(), new PercentageDropAlertRule(TestRules.defaults())),
-                notificationService, TestRules.defaults());
+                notificationService, alertEmails, TestRules.defaults());
         sara = TestUsers.shopper(1L, "sara@mail.pk");
         watch = new Product(new Store("Daraz", "daraz.pk", "PKR", true), "123", "Smart Watch X2",
                 "https://www.daraz.pk/products/w-i123.html", null);
@@ -218,5 +219,55 @@ class WatchlistServiceTest {
         assertThat(service.notifyHistoryReady(watch, Verdict.INFLATED_ORIGINAL)).isEqualTo(2);
         verify(notificationService).create(eq(sara), eq(watch),
                 eq("Price Pulse now has enough price history for Smart Watch X2. Verdict: Inflated Discount."));
+    }
+
+    // ---------- e-mail copies and verdict changes ----------
+
+    @Test
+    void aTargetAlertIsAlsoEmailed() {
+        watching("5000");
+        service.checkAlerts(watch, rs("5500"), rs("4990"));
+        verify(alertEmails).send(eq(sara), eq(watch), contains("price alert"), contains("at or below your target"), eq(null));
+    }
+
+    @Test
+    void historyReadyIsEmailedWithTheVerdict() {
+        when(watchItemRepository.findByProduct(watch)).thenReturn(List.of(new WatchItem(sara, watch, rs("5000"))));
+        service.notifyHistoryReady(watch, Verdict.GENUINE);
+        verify(alertEmails).send(eq(sara), eq(watch), eq("Genuine Deal - Smart Watch X2"), contains("Verdict: Genuine Deal"),
+                eq(Verdict.GENUINE));
+    }
+
+    @Test
+    void onlyARealChangeOfOutcomeCounts() {
+        assertThat(WatchlistService.outcomeChanged(Verdict.GENUINE, Verdict.INFLATED_ORIGINAL)).isTrue();
+        assertThat(WatchlistService.outcomeChanged(Verdict.INFLATED_ORIGINAL, Verdict.PRICE_HIKE_BEFORE_SALE)).isFalse();
+        assertThat(WatchlistService.outcomeChanged(Verdict.NOT_ENOUGH_DATA, Verdict.GENUINE)).isFalse(); // history ready instead
+        assertThat(WatchlistService.outcomeChanged(Verdict.GENUINE, Verdict.GENUINE)).isFalse();
+    }
+
+    @Test
+    void aChangedVerdictIsSentOnceAndNotRepeated() {
+        WatchItem saras = new WatchItem(sara, watch, rs("5000"));
+        Shopper ali = TestUsers.shopper(2L, "ali@mail.pk");
+        WatchItem alis = new WatchItem(ali, watch, rs("4000"));
+        when(watchItemRepository.findByProduct(watch)).thenReturn(List.of(saras, alis));
+        when(notificationService.latestMessageContaining(sara, watch, "Verdict: "))
+                .thenReturn("Price Pulse now has enough price history for Smart Watch X2. Verdict: Genuine Deal.");
+        when(notificationService.latestMessageContaining(ali, watch, "Verdict: "))
+                .thenReturn("More price history changed the verdict for Smart Watch X2. Verdict: Inflated Discount (was Genuine Deal).");
+
+        assertThat(service.notifyVerdictChanged(watch, Verdict.GENUINE, Verdict.INFLATED_ORIGINAL)).isEqualTo(1);
+        verify(notificationService).create(eq(sara), eq(watch),
+                eq("More price history changed the verdict for Smart Watch X2. Verdict: Inflated Discount (was Genuine Deal)."));
+        verify(notificationService, never()).create(eq(ali), any(), any()); // Ali was already told
+        verify(alertEmails).send(eq(sara), eq(watch), eq("Inflated Discount - Smart Watch X2"), any(), eq(Verdict.INFLATED_ORIGINAL));
+    }
+
+    @Test
+    void sameOutcomeSendsNothing() {
+        when(watchItemRepository.findByProduct(watch)).thenReturn(List.of(new WatchItem(sara, watch, rs("5000"))));
+        assertThat(service.notifyVerdictChanged(watch, Verdict.INFLATED_ORIGINAL, Verdict.PRICE_HIKE_BEFORE_SALE)).isZero();
+        verify(notificationService, never()).create(any(), any(), any());
     }
 }

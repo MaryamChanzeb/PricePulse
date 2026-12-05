@@ -11,16 +11,19 @@
 <body>
   <nav class="navbar navbar-expand-md pp-navbar">
     <div class="container">
-      <a class="navbar-brand" href="dashboard.html"><img class="pp-logo" src="img/logo.png" alt="" width="30" height="30">Price Pulse</a>
+      <a class="navbar-brand" href="dashboard.html#home"><img class="pp-logo" src="img/logo.png" alt="" width="30" height="30">Price Pulse</a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav-menu"
               aria-controls="nav-menu" aria-expanded="false" aria-label="Open menu">
         <span class="navbar-toggler-icon"></span>
+        <span class="pp-toggler-dot" id="nav-toggler-dot" hidden></span>
       </button>
       <div class="collapse navbar-collapse" id="nav-menu">
         <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="dashboard.html#home">Home</a></li>
           <li class="nav-item"><a class="nav-link" href="dashboard.html#watchlist">Watchlist</a></li>
           <li class="nav-item"><a class="nav-link" href="dashboard.html#compare">Compare</a></li>
-          <li class="nav-item"><a class="nav-link" href="sample-store/" target="_blank" rel="noopener">Sample store</a></li>
+          <li class="nav-item"><a class="nav-link" href="dashboard.html#alerts">Alerts</a></li>
+          <li class="nav-item"><a class="nav-link" href="dashboard.html#store">Sample store</a></li>
         </ul>
         <div class="d-flex align-items-center gap-2 flex-wrap py-2 py-md-0">
           <button type="button" class="btn btn-sm btn-bell" data-bs-toggle="offcanvas" data-bs-target="#notifications-panel"
@@ -28,7 +31,7 @@
             Notifications <span id="nav-bell-count" class="pp-count" hidden>0</span>
           </button>
           <span class="navbar-text small" id="nav-user-name"></span>
-          <button type="button" class="btn btn-sm btn-light" id="nav-logout">Log out</button>
+          <button type="button" class="btn btn-sm pp-btn-logout" id="nav-logout">Log out</button>
         </div>
       </div>
     </div>

@@ -135,6 +135,14 @@ public class NotificationService {
         return saved;
     }
 
+    /** The newest notification of this user about this product whose text contains the given words, or null. */
+    @Transactional(readOnly = true)
+    public String latestMessageContaining(User user, Product product, String words) {
+        return notificationRepository.findFirstByUserAndProductAndMessageContainingOrderByCreatedAtDesc(user, product, words)
+                .map(Notification::getMessage)
+                .orElse(null);
+    }
+
     /** FR-31: number for the extension icon. */
     @Transactional(readOnly = true)
     public long unreadCount(Long userId) {

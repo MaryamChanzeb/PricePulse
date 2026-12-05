@@ -47,9 +47,13 @@ a product without enough history is EARLY (`rules/VerdictConfidence`).
 | GET | `/api/notifications/stream` | Server-Sent Events: `unread-count` and `notification` events (live dashboard) |
 | PUT | `/api/notifications/{id}/read` | Marks one as read |
 | PUT | `/api/notifications/read-all` | Marks all as read → `{marked}` |
+| GET | `/api/notifications/email-status` | `{enabled, address}`: whether alerts are also e-mailed (server has `MAIL_HOST`) and to which address |
 
 A target alert is sent **once** when the price reaches the target and is armed again when the price goes back above it.
 A drop of 20% or more in one step sends a percentage-drop alert.
+Watchers are also told when a product gets its first real verdict, and when more history changes the outcome
+(Genuine Deal, Inflated Discount, Permanent Sale); an outcome a watcher was already told is not repeated.
+With `MAIL_HOST` set, each of these alerts is also e-mailed to the shopper's account address (`AlertEmailService`).
 
 ## Admin
 

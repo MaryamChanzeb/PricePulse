@@ -302,6 +302,39 @@ const PP = (function () {
     if (logoutButton) {
       logoutButton.addEventListener('click', logout);
     }
+    navIndicator();
+  }
+
+  // Floating pill navbar: a pill slides behind the active link (desktop). It follows the "active" class, which
+  // the dashboard changes when its section changes. Without it (phone menu, no JS) the active link has its own pill.
+  function navIndicator() {
+    const list = document.querySelector('.pp-navbar .navbar-nav');
+    if (!list) {
+      return;
+    }
+    const pill = el('span', 'pp-nav-indicator');
+    pill.setAttribute('aria-hidden', 'true');
+    list.prepend(pill);
+    list.classList.add('has-indicator');
+    const move = () => {
+      const active = list.querySelector('.nav-link.active');
+      if (!active || active.offsetWidth === 0) {
+        pill.style.opacity = '0';
+        return;
+      }
+      const listBox = list.getBoundingClientRect();
+      const box = active.getBoundingClientRect();
+      pill.style.opacity = '1';
+      pill.style.width = box.width + 'px';
+      pill.style.height = box.height + 'px';
+      pill.style.transform = 'translate(' + (box.left - listBox.left) + 'px, ' + (box.top - listBox.top) + 'px)';
+    };
+    new MutationObserver(move).observe(list, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('resize', move);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(move);
+    }
+    move();
   }
 
   return {

@@ -116,11 +116,14 @@ public class ObservationService {
             // too little history: look for older prices in the Internet Archive, after this answer is saved
             events.publishEvent(new TrackerEvents.HistoryNeeded(product.getId()));
         }
-        boolean wasStillTracking = latestVerdict(product).verdict() == Verdict.NOT_ENOUGH_DATA;
+        Verdict previousVerdict = latestVerdict(product).verdict();
+        boolean wasStillTracking = previousVerdict == Verdict.NOT_ENOUGH_DATA;
         VerdictResponse verdict = VerdictResponse.from(discountAnalysisService.analyse(saved));
         watchlistService.checkAlerts(product, previousPrice, saved.getPrice());
         if (wasStillTracking && verdict.verdict() != Verdict.NOT_ENOUGH_DATA) {
             watchlistService.notifyHistoryReady(product, verdict.verdict()); // "Watch Price & Track": history is ready
+        } else if (WatchlistService.outcomeChanged(previousVerdict, verdict.verdict())) {
+            watchlistService.notifyVerdictChanged(product, previousVerdict, verdict.verdict()); // e.g. Genuine -> Inflated
         }
         return new ObservationResponse(saved.getId(), product.getId(), product.getTitle(), saved.getStatus(), false,
                 "Price recorded", productService.withDetails(verdict, product));

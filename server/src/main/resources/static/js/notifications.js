@@ -25,6 +25,10 @@ const PPNotifications = (function () {
     if (readAll) {
       readAll.hidden = unread === 0;
     }
+    const menuDot = document.getElementById('nav-toggler-dot'); // phone: the closed menu button shows unread alerts
+    if (menuDot) {
+      menuDot.hidden = unread === 0;
+    }
     for (const listener of countListeners) {
       listener(unread);
     }

@@ -208,10 +208,13 @@ public class AutomaticObservationService {
     public Optional<VerdictResponse> reanalyse(Long productId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ProductNotFoundException("Product not found"));
-        boolean wasStillTracking = latestVerdict(product) == Verdict.NOT_ENOUGH_DATA;
+        Verdict previousVerdict = latestVerdict(product);
+        boolean wasStillTracking = previousVerdict == Verdict.NOT_ENOUGH_DATA;
         Optional<DiscountVerdict> verdict = discountAnalysisService.reanalyseLatest(product);
         verdict.filter(newVerdict -> wasStillTracking && newVerdict.getVerdict() != Verdict.NOT_ENOUGH_DATA)
                 .ifPresent(newVerdict -> watchlistService.notifyHistoryReady(product, newVerdict.getVerdict()));
+        verdict.filter(newVerdict -> WatchlistService.outcomeChanged(previousVerdict, newVerdict.getVerdict()))
+                .ifPresent(newVerdict -> watchlistService.notifyVerdictChanged(product, previousVerdict, newVerdict.getVerdict()));
         return verdict.map(VerdictResponse::from);
     }
 
@@ -229,11 +232,14 @@ public class AutomaticObservationService {
         if (!saved.isAccepted()) {
             return Outcome.FLAGGED;
         }
-        boolean wasStillTracking = latestVerdict(product) == Verdict.NOT_ENOUGH_DATA;
+        Verdict previousVerdict = latestVerdict(product);
+        boolean wasStillTracking = previousVerdict == Verdict.NOT_ENOUGH_DATA;
         VerdictResponse verdict = VerdictResponse.from(discountAnalysisService.analyse(saved));
         watchlistService.checkAlerts(product, previous, saved.getPrice()); // alerts without anyone visiting the page
         if (wasStillTracking && verdict.verdict() != Verdict.NOT_ENOUGH_DATA) {
             watchlistService.notifyHistoryReady(product, verdict.verdict());
+        } else if (WatchlistService.outcomeChanged(previousVerdict, verdict.verdict())) {
+            watchlistService.notifyVerdictChanged(product, previousVerdict, verdict.verdict());
         }
         return Outcome.RECORDED;
     }

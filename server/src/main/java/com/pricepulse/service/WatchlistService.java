@@ -43,13 +43,14 @@ public class WatchlistService {
     private final DiscountVerdictRepository verdictRepository;
     private final List<AlertRule> alertRules;
     private final NotificationService notificationService;
+    private final AlertEmailService alertEmails;
     private final RuleConfig config;
 
     /** Spring passes every @Component that extends AlertRule, sorted by @Order. */
     public WatchlistService(WatchItemRepository watchItemRepository, ProductRepository productRepository,
                             UserRepository userRepository, PriceObservationRepository observationRepository,
                             DiscountVerdictRepository verdictRepository, List<AlertRule> alertRules,
-                            NotificationService notificationService, RuleConfig config) {
+                            NotificationService notificationService, AlertEmailService alertEmails, RuleConfig config) {
         this.watchItemRepository = watchItemRepository;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
@@ -57,6 +58,7 @@ public class WatchlistService {
         this.verdictRepository = verdictRepository;
         this.alertRules = List.copyOf(alertRules);
         this.notificationService = notificationService;
+        this.alertEmails = alertEmails;
         this.config = config;
     }
 
@@ -119,8 +121,9 @@ public class WatchlistService {
             if (item.isAlertArmed()) {
                 for (AlertRule rule : alertRules) {
                     if (rule.isTriggered(previousPrice, newPrice, target)) {
-                        notificationService.create(item.getUser(), product,
-                                rule.message(product.getTitle(), previousPrice, newPrice, target));
+                        String message = rule.message(product.getTitle(), previousPrice, newPrice, target);
+                        notificationService.create(item.getUser(), product, message);
+                        alertEmails.send(item.getUser(), product, "price alert for " + product.getTitle(), message, null);
                         item.disarm();
                         sent++;
                         break; // one notification per drop
@@ -142,8 +145,52 @@ public class WatchlistService {
     public int notifyHistoryReady(Product product, Verdict verdict) {
         int sent = 0;
         for (WatchItem item : watchItemRepository.findByProduct(product)) {
-            notificationService.create(item.getUser(), product, "Price Pulse now has enough price history for "
-                    + product.getTitle() + ". Verdict: " + verdictWords(verdict) + ".");
+            String message = "Price Pulse now has enough price history for " + product.getTitle() + ". "
+                    + VERDICT_MARK + verdictWords(verdict) + ".";
+            notificationService.create(item.getUser(), product, message);
+            alertEmails.send(item.getUser(), product, verdictWords(verdict) + " - " + product.getTitle(), message, verdict);
+            sent++;
+        }
+        return sent;
+    }
+
+    /** Every verdict notification contains this text followed by the verdict words (used to avoid repeats). */
+    static final String VERDICT_MARK = "Verdict: ";
+
+    /**
+     * Genuine, inflated (both kinds) and permanent sale are the three outcomes a shopper cares about.
+     * True when two real verdicts fall into different outcomes, for example GENUINE then INFLATED_ORIGINAL.
+     */
+    public static boolean outcomeChanged(Verdict previous, Verdict current) {
+        if (previous == null || current == null
+                || previous == Verdict.NOT_ENOUGH_DATA || current == Verdict.NOT_ENOUGH_DATA) {
+            return false;
+        }
+        return !verdictWords(previous).equals(verdictWords(current));
+    }
+
+    /**
+     * More price history changed a product's outcome (for example Genuine Deal -> Inflated Discount): every watcher
+     * gets one notification and e-mail. A watcher whose latest verdict notification for this product already
+     * names the same outcome is skipped, so a verdict that goes back and forth does not repeat itself.
+     * @return the number of notifications sent
+     */
+    @Transactional
+    public int notifyVerdictChanged(Product product, Verdict previous, Verdict current) {
+        if (!outcomeChanged(previous, current)) {
+            return 0;
+        }
+        String words = verdictWords(current);
+        int sent = 0;
+        for (WatchItem item : watchItemRepository.findByProduct(product)) {
+            String lastVerdictNotice = notificationService.latestMessageContaining(item.getUser(), product, VERDICT_MARK);
+            if (lastVerdictNotice != null && lastVerdictNotice.contains(VERDICT_MARK + words)) {
+                continue; // this shopper was already told this outcome
+            }
+            String message = "More price history changed the verdict for " + product.getTitle() + ". "
+                    + VERDICT_MARK + words + " (was " + verdictWords(previous) + ").";
+            notificationService.create(item.getUser(), product, message);
+            alertEmails.send(item.getUser(), product, words + " - " + product.getTitle(), message, current);
             sent++;
         }
         return sent;

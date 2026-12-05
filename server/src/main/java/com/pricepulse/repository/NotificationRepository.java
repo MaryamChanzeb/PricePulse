@@ -1,6 +1,7 @@
 package com.pricepulse.repository;
 
 import com.pricepulse.model.Notification;
+import com.pricepulse.model.Product;
 import com.pricepulse.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -19,4 +20,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     /** A notification only its owner may mark as read (FR-32). */
     Optional<Notification> findByIdAndUser(Long id, User user);
+
+    /** The newest verdict notification of a user about a product (no repeated verdict e-mails). */
+    Optional<Notification> findFirstByUserAndProductAndMessageContainingOrderByCreatedAtDesc(User user, Product product,
+                                                                                         String words);
 }

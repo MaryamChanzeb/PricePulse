@@ -2,6 +2,7 @@ package com.pricepulse.controller;
 
 import com.pricepulse.dto.NotificationResponse;
 import com.pricepulse.security.AuthenticatedUser;
+import com.pricepulse.service.EmailSender;
 import com.pricepulse.service.NotificationService;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,9 +22,17 @@ import java.util.Map;
 public class NotificationController {
 
     private final NotificationService notificationService;
+    private final EmailSender emailSender;
 
-    public NotificationController(NotificationService notificationService) {
+    public NotificationController(NotificationService notificationService, EmailSender emailSender) {
         this.notificationService = notificationService;
+        this.emailSender = emailSender;
+    }
+
+    /** Alerts tab: are e-mail copies of alerts switched on on this server, and to which address do they go. */
+    @GetMapping("/email-status")
+    public Map<String, Object> emailStatus(@AuthenticationPrincipal AuthenticatedUser caller) {
+        return Map.of("enabled", emailSender.isEnabled(), "address", caller.email());
     }
 
     @GetMapping
