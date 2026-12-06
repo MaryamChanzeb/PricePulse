@@ -114,22 +114,26 @@
         </div>
         <div class="row g-3">
           <div class="col-12 col-md-6 col-xl-3"><article class="pp-card pp-feature h-100">
-            <span class="pp-feature-icon" aria-hidden="true">60</span>
+            <span class="pp-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/></svg></span>
+            <svg class="pp-feature-mark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/></svg>
             <h3>Peak-price check</h3>
             <p>A "was" price more than 10% above the highest price of the last 60 days is an <strong>Inflated Discount</strong>.</p>
           </article></div>
           <div class="col-12 col-md-6 col-xl-3"><article class="pp-card pp-feature h-100">
-            <span class="pp-feature-icon" aria-hidden="true">&uarr;</span>
+            <span class="pp-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>
+            <svg class="pp-feature-mark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
             <h3>Price raised before the sale</h3>
             <p>A price pushed up 15% or more in the 14 days before a sale is caught, and so is a sale that never ends.</p>
           </article></div>
           <div class="col-12 col-md-6 col-xl-3"><article class="pp-card pp-feature h-100">
-            <span class="pp-feature-icon" aria-hidden="true">!</span>
+            <span class="pp-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></span>
+            <svg class="pp-feature-mark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
             <h3>Spike guard</h3>
             <p>A price that jumps more than 60% at once is held for an admin, so one wrong reading cannot spoil the history.</p>
           </article></div>
           <div class="col-12 col-md-6 col-xl-3"><article class="pp-card pp-feature h-100">
-            <span class="pp-feature-icon" aria-hidden="true">&#10003;</span>
+            <span class="pp-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+            <svg class="pp-feature-mark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
             <h3>Target and verdict alerts</h3>
             <p>One alert when your target price is reached, and one when the history settles: <strong>Genuine Deal</strong> or not.</p>
           </article></div>
@@ -179,6 +183,7 @@
         <small class="pp-muted"><span class="pp-live-dot" id="live-dot"></span><span id="live-status">Connecting&hellip;</span></small>
       </div>
 
+      <div class="pp-panel">
       <div class="row g-3 mb-3" aria-label="Summary">
         <div class="col-6 col-lg-3"><div class="pp-stat"><span class="pp-stat-label">Watching</span>
           <span class="pp-stat-value"><span id="stat-watching">0</span><small> of 20</small></span></div></div>
@@ -219,6 +224,7 @@
       </div>
       <p id="watchlist-filter-empty" class="pp-muted" hidden>No product matches this filter.</p>
       <div id="watchlist" class="row row-cols-1 row-cols-lg-2 g-3"></div>
+      </div>
 
       <aside class="pp-card pp-tips mt-4" aria-labelledby="tips-title">
         <h2 id="tips-title" class="h6">Watchlist tips and alert rules</h2>
@@ -267,9 +273,11 @@
           <button type="button" class="pp-chip" data-verdict="EARLY" aria-pressed="false">Early Tracking</button>
         </div>
       </div>
+      <div class="pp-panel">
       <div id="compare-insights" class="pp-insights" aria-live="polite"></div>
       <p id="compare-summary" class="pp-muted small" aria-live="polite"></p>
       <div id="compare-results" class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3"></div>
+      </div>
     </section>
 
     <!-- ================= ALERTS (FR-30 to FR-32) ================= -->
@@ -302,9 +310,9 @@
         <div class="col-12 col-lg-4 d-grid gap-3 align-content-start">
           <aside class="pp-card p-3" aria-labelledby="email-title">
             <h2 id="email-title" class="h6">E-mail alerts</h2>
-            <p id="email-status" class="mb-2">Checking&hellip;</p>
-            <p class="pp-muted small mb-0">E-mail is switched on by the server's owner (the <code>MAIL_*</code> settings).
-              Each alert is e-mailed once; a verdict you were already told is never sent again.</p>
+            <div id="email-status" class="mb-3" aria-live="polite">Checking&hellip;</div>
+            <button type="button" class="btn btn-glass w-100 mb-2" id="btn-email-test">Send test alert</button>
+            <p class="pp-muted small mb-0">Each alert is e-mailed once; a verdict you were already told is never sent again.</p>
           </aside>
           <aside class="pp-card p-3" aria-labelledby="kinds-title">
             <h2 id="kinds-title" class="h6">What you are told about</h2>

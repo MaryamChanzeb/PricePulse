@@ -1,5 +1,6 @@
 package com.pricepulse.service;
 
+import com.pricepulse.exception.ValidationException;
 import com.pricepulse.model.ObservationStatus;
 import com.pricepulse.model.PriceObservation;
 import com.pricepulse.model.Product;
@@ -19,6 +20,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * E-mail copy of an alert: written when the alert is created (inside its transaction, so the product's prices can
@@ -31,6 +34,8 @@ public class AlertEmailService {
 
     static final int SUMMARY_DAYS = 30;
 
+    static final Duration TEST_INTERVAL = Duration.ofMinutes(1);
+    private final Map<Long, Instant> lastTest = new ConcurrentHashMap<>();
     private final EmailSender sender;
     private final PriceObservationRepository observationRepository;
     private final DiscountVerdictRepository verdictRepository;
@@ -46,14 +51,42 @@ public class AlertEmailService {
     }
 
     /**
-     * Queues the e-mail copy of one alert. Does nothing when e-mail is off or the user has no address.
+     * Queues the e-mail copy of one alert (sent by SMTP, or written to the log in LOG mode).
+     * Does nothing when the user has no address.
      * @param verdict the verdict to show, or null to show the product's latest verdict
      */
     public void send(User user, Product product, String subject, String alertText, Verdict verdict) {
-        if (!sender.isEnabled() || user.getEmail() == null || user.getEmail().isBlank()) {
+        if (user.getEmail() == null || user.getEmail().isBlank()) {
             return;
         }
-        EmailMessage message = compose(user, product, subject, alertText, verdict);
+        queue(compose(user, product, subject, alertText, verdict));
+    }
+
+    /**
+     * A sample e-mail so a shopper can check delivery from the Alerts view; sent now, not after a commit.
+     * At most one per shopper per minute, so the button cannot be used to flood an inbox.
+     */
+    public boolean sendTest(Long userId, String to) {
+        Instant now = Instant.now();
+        Instant last = lastTest.get(userId);
+        if (last != null && last.isAfter(now.minus(TEST_INTERVAL))) {
+            throw new ValidationException("A test e-mail was just sent. Try again in a minute.");
+        }
+        lastTest.put(userId, now);
+        String name = to.contains("@") ? to.substring(0, to.indexOf('@')) : to;
+        String text = "Hello " + name + ",\n\nThis is a test alert from Price Pulse. Real alerts arrive from "
+                + sender.from() + " when a watched product reaches your target price or its price history shows "
+                + "whether the discount is a Genuine Deal or an Inflated Discount.\n\nYour alerts: " + appUrl
+                + "/dashboard.html#alerts\n";
+        String html = "<div style=\"font-family:Arial,sans-serif;color:#1F2937\"><h2 style=\"color:#0F5C54\">Price Pulse test alert</h2>"
+                + "<p>Hello " + HtmlUtils.htmlEscape(name) + ",</p><p>This is a test alert. Real alerts arrive from <b>"
+                + HtmlUtils.htmlEscape(sender.from()) + "</b> when a watched product reaches your target price or its "
+                + "price history shows whether the discount is a <b>Genuine Deal</b> or an <b>Inflated Discount</b>.</p>"
+                + "<p><a href=\"" + HtmlUtils.htmlEscape(appUrl) + "/dashboard.html#alerts\" style=\"color:#0F5C54\">Open your alerts</a></p></div>";
+        return sender.send(new EmailMessage(to, "Price Pulse: test alert", text, html));
+    }
+
+    private void queue(EmailMessage message) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

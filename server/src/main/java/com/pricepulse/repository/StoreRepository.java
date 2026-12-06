@@ -15,4 +15,7 @@ public interface StoreRepository extends JpaRepository<Store, Long> {
 
     /** Admin store list (FR-38). */
     List<Store> findAllByOrderByNameAsc();
+
+    /** Admin overview: stores whose prices are accepted. */
+    long countBySupportedTrue();
 }

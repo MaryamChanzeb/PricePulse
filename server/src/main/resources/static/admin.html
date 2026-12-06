@@ -8,10 +8,10 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="css/theme.css">
 </head>
-<body>
-  <nav class="navbar navbar-expand-md pp-navbar">
+<body class="pp-admin">
+  <nav class="navbar navbar-expand-lg pp-navbar">
     <div class="container">
-      <a class="navbar-brand" href="admin.html"><img class="pp-logo" src="img/logo.png" alt="" width="30" height="30">Price Pulse Admin</a>
+      <a class="navbar-brand" href="#overview"><img class="pp-logo" src="img/logo.png" alt="" width="30" height="30">Price Pulse <span class="pp-admin-tag">Admin</span></a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav-menu"
               aria-controls="nav-menu" aria-expanded="false" aria-label="Open menu">
         <span class="navbar-toggler-icon"></span>
@@ -19,30 +19,92 @@
       </button>
       <div class="collapse navbar-collapse" id="nav-menu">
         <ul class="navbar-nav me-auto">
-          <li class="nav-item"><a class="nav-link" href="#flagged">Flagged prices</a></li>
-          <li class="nav-item"><a class="nav-link" href="#stores">Stores</a></li>
-          <li class="nav-item"><a class="nav-link" href="#summary">Summary</a></li>
+          <li class="nav-item"><a class="nav-link active" href="#overview" data-admin-link="overview">Overview</a></li>
+          <li class="nav-item"><a class="nav-link" href="#users" data-admin-link="users">Extension users</a></li>
+          <li class="nav-item"><a class="nav-link" href="#flagged" data-admin-link="flagged">Flagged <span class="pp-count" id="nav-flagged-count" hidden>0</span></a></li>
+          <li class="nav-item"><a class="nav-link" href="#stores" data-admin-link="stores">Stores</a></li>
+          <li class="nav-item"><a class="nav-link" href="#summary" data-admin-link="summary">Summary</a></li>
         </ul>
-        <div class="d-flex align-items-center gap-2 py-2 py-md-0">
-          <span class="navbar-text small" id="nav-user-name"></span>
+        <div class="d-flex align-items-center gap-2 py-2 py-lg-0">
+          <span class="navbar-text small pp-user-chip" id="nav-user-name"></span>
           <button type="button" class="btn btn-sm pp-btn-logout" id="nav-logout">Log out</button>
         </div>
       </div>
     </div>
   </nav>
 
-  <!-- Wireframe Screen 5 -->
+  <!-- Wireframe Screen 5, extended into an operations dashboard -->
   <main class="container py-4">
     <div id="page-alert"></div>
 
-    <section id="flagged" class="mb-5">
-      <h1 class="h4">Flagged price observations (<span id="flagged-count">0</span>)</h1>
-      <p class="pp-muted small">Prices that changed by more than 60% from the last accepted price. They are not used
-        in any verdict until you approve them (FR-13, FR-37).</p>
-      <p id="flagged-empty" class="pp-card p-3 mb-0" hidden>Nothing to review.</p>
-      <div class="table-responsive">
-        <table class="table table-hover align-middle bg-white" id="flagged-table" hidden>
-          <thead class="table-light">
+    <div class="pp-view-head">
+      <div>
+        <span class="pp-kicker">Admin portal</span>
+        <h1 class="mt-2">Operations dashboard</h1>
+        <p class="pp-muted mb-0">Shoppers, extension activity, prices waiting for review and the stores Price Pulse accepts.</p>
+      </div>
+      <button type="button" class="btn btn-glass" id="btn-refresh">Refresh</button>
+    </div>
+
+    <!-- KPI cards -->
+    <section id="overview" class="pp-block pp-admin-block" aria-labelledby="overview-title">
+      <div class="pp-block-head">
+        <span class="pp-kicker">Overview</span>
+        <h2 id="overview-title">At a glance</h2>
+      </div>
+      <div class="pp-kpis" id="kpis" aria-live="polite">
+        <div class="pp-kpi pp-skeleton"></div><div class="pp-kpi pp-skeleton"></div><div class="pp-kpi pp-skeleton"></div>
+        <div class="pp-kpi pp-skeleton"></div><div class="pp-kpi pp-skeleton"></div><div class="pp-kpi pp-skeleton"></div>
+      </div>
+    </section>
+
+    <!-- Extension users -->
+    <section id="users" class="pp-block pp-admin-block" aria-labelledby="users-title">
+      <div class="pp-block-head d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div>
+          <span class="pp-kicker">Chrome extension</span>
+          <h2 id="users-title">Extension users</h2>
+          <p class="pp-muted mb-0">Shopper accounts with the prices they sent from the extension and the products they watch.
+            Addresses are masked.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <label for="users-search" class="visually-hidden">Search users</label>
+          <input id="users-search" type="search" class="form-control form-control-sm pp-admin-search" placeholder="Search name">
+        </div>
+      </div>
+      <div class="pp-chips mb-3" role="group" aria-label="Show users" id="users-chips">
+        <button type="button" class="pp-chip" data-user-filter="all" aria-pressed="true">All</button>
+        <button type="button" class="pp-chip" data-user-filter="ACTIVE" aria-pressed="false">Active (7 days)</button>
+        <button type="button" class="pp-chip" data-user-filter="IDLE" aria-pressed="false">Idle</button>
+        <button type="button" class="pp-chip" data-user-filter="INACTIVE" aria-pressed="false">Inactive</button>
+        <button type="button" class="pp-chip" data-user-filter="NO_ACTIVITY" aria-pressed="false">No activity yet</button>
+      </div>
+      <p id="users-empty" class="pp-empty mb-0" hidden>No shopper has used the extension yet. When someone opens a product page
+        with Price Pulse or watches a product, they appear here.</p>
+      <div class="table-responsive pp-table-wrap" id="users-wrap" hidden>
+        <table class="table align-middle mb-0 pp-table">
+          <thead>
+            <tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Last extension activity</th>
+                <th scope="col" class="text-end">Prices sent</th><th scope="col" class="text-end">Watching</th>
+                <th scope="col">Status</th></tr>
+          </thead>
+          <tbody id="users-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Flagged prices (FR-36, FR-37) -->
+    <section id="flagged" class="pp-block pp-admin-block" aria-labelledby="flagged-title">
+      <div class="pp-block-head">
+        <span class="pp-kicker">Moderation</span>
+        <h2 id="flagged-title">Flagged price observations (<span id="flagged-count">0</span>)</h2>
+        <p class="pp-muted mb-0">Prices that changed by more than 60% from the last accepted price. They are not used
+          in any verdict until you approve them (FR-13, FR-37).</p>
+      </div>
+      <p id="flagged-empty" class="pp-empty mb-0" hidden>Nothing to review. Every price is either accepted or decided.</p>
+      <div class="table-responsive pp-table-wrap">
+        <table class="table align-middle mb-0 pp-table" id="flagged-table" hidden>
+          <thead>
             <tr><th scope="col">Product</th><th scope="col">Submitted by</th><th scope="col">Price</th>
                 <th scope="col">Last known</th><th scope="col">When</th><th scope="col">Action</th></tr>
           </thead>
@@ -51,39 +113,46 @@
       </div>
     </section>
 
-    <section id="stores" class="mb-5">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <h2 class="h4 mb-0">Supported stores</h2>
+    <!-- Stores (FR-38) -->
+    <section id="stores" class="pp-block pp-admin-block" aria-labelledby="stores-title">
+      <div class="pp-block-head">
+        <span class="pp-kicker">Stores</span>
+        <h2 id="stores-title">Supported stores</h2>
+        <p class="pp-muted mb-0">A shop is also added automatically the first time a shopper uses Price Pulse on it.
+          Disable a store to stop Price Pulse accepting its prices.</p>
       </div>
-      <form id="form-store" class="pp-card p-3 mb-3" novalidate>
+      <form id="form-store" class="pp-store-form mb-3" novalidate>
         <div class="row g-2 align-items-end">
           <div class="col-12 col-md-4">
-            <label for="store-name" class="form-label small">Store name</label>
+            <label for="store-name" class="form-label small fw-semibold">Store name</label>
             <input id="store-name" class="form-control" maxlength="100" required>
           </div>
           <div class="col-12 col-md-4">
-            <label for="store-domain" class="form-label small">Domain</label>
+            <label for="store-domain" class="form-label small fw-semibold">Domain</label>
             <input id="store-domain" class="form-control" placeholder="example.pk" maxlength="255" required>
           </div>
           <div class="col-6 col-md-2">
-            <label for="store-currency" class="form-label small">Currency</label>
+            <label for="store-currency" class="form-label small fw-semibold">Currency</label>
             <input id="store-currency" class="form-control" value="PKR" maxlength="3">
           </div>
           <div class="col-6 col-md-2 d-grid">
             <button type="submit" class="btn btn-pp">+ Add store</button>
           </div>
         </div>
-        <p class="form-text mb-0">A shop is also added automatically the first time a shopper uses Price Pulse on it. Disable a store to stop Price Pulse accepting its prices.</p>
       </form>
-      <ul class="list-group" id="store-list"></ul>
+      <ul class="pp-store-rows list-unstyled mb-0" id="store-list"></ul>
     </section>
 
-    <section id="summary">
-      <h2 class="h4">Summary</h2>
-      <p class="pp-muted" id="summary-totals"></p>
-      <div class="table-responsive">
-        <table class="table align-middle bg-white">
-          <thead class="table-light">
+    <!-- Summary (FR-39) -->
+    <section id="summary" class="pp-block pp-admin-block" aria-labelledby="summary-title">
+      <div class="pp-block-head">
+        <span class="pp-kicker">Verdicts</span>
+        <h2 id="summary-title">Summary per store</h2>
+        <p class="pp-muted mb-0" id="summary-totals"></p>
+      </div>
+      <div class="table-responsive pp-table-wrap">
+        <table class="table align-middle mb-0 pp-table">
+          <thead>
             <tr><th scope="col">Store</th><th scope="col">Products</th><th scope="col">Observations</th>
                 <th scope="col">Genuine</th><th scope="col">Inflated</th><th scope="col">Hike before sale</th>
                 <th scope="col">Permanent sale</th><th scope="col">Not enough data</th></tr>
@@ -93,6 +162,8 @@
       </div>
     </section>
   </main>
+
+  <div id="toast-area" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="js/api.js"></script>

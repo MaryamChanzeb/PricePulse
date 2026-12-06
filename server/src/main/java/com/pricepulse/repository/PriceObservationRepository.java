@@ -57,4 +57,12 @@ public interface PriceObservationRepository extends JpaRepository<PriceObservati
             """)
     List<PriceObservation> findLatestForProducts(@Param("ids") Collection<Long> ids,
                                                  @Param("status") ObservationStatus status);
+
+    /** Admin "Extension users": prices each user sent from the extension, and when they last sent one. */
+    @Query("select o.user.id, count(o), max(o.observedAt) from PriceObservation o where o.user is not null group by o.user.id")
+    List<Object[]> activityPerUser();
+
+    /** Admin overview: users who sent at least one price since the given time. */
+    @Query("select count(distinct o.user.id) from PriceObservation o where o.user is not null and o.observedAt > :after")
+    long countActiveUsersSince(@Param("after") Instant after);
 }

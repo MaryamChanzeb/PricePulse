@@ -4,6 +4,7 @@ import com.pricepulse.model.Product;
 import com.pricepulse.model.User;
 import com.pricepulse.model.WatchItem;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
@@ -24,4 +25,8 @@ public interface WatchItemRepository extends JpaRepository<WatchItem, Long> {
 
     /** An item only its owner may change or delete (FR-27). */
     Optional<WatchItem> findByIdAndUser(Long id, User user);
+
+    /** Admin "Extension users": products each user watches, and when they last added one. */
+    @Query("select w.user.id, count(w), max(w.createdAt) from WatchItem w group by w.user.id")
+    List<Object[]> watchingPerUser();
 }

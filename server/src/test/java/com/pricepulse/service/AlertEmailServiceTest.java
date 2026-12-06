@@ -71,10 +71,21 @@ class AlertEmailServiceTest {
     }
 
     @Test
-    void nothingIsQueuedWhenEmailIsOff() {
+    void stillQueuedInLogModeSoTheServerLogShowsIt() {
         when(sender.isEnabled()).thenReturn(false);
         service.send(sara, jacket, "s", "text", Verdict.GENUINE);
-        verify(sender, never()).sendAsync(any());
+        verify(sender).sendAsync(any(EmailMessage.class));
+    }
+
+    @Test
+    void testEmailAtMostOnceAMinute() {
+        when(sender.from()).thenReturn("pricepulse.pk@gmail.com");
+        when(sender.send(any(EmailMessage.class))).thenReturn(true);
+        assertThat(service.sendTest(1L, "sara@mail.pk")).isTrue();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.sendTest(1L, "sara@mail.pk"))
+                .isInstanceOf(com.pricepulse.exception.ValidationException.class);
+        verify(sender).send(org.mockito.ArgumentMatchers.argThat(mail -> mail.to().equals("sara@mail.pk")
+                && mail.text().contains("pricepulse.pk@gmail.com")));
     }
 
     @Test

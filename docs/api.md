@@ -47,13 +47,14 @@ a product without enough history is EARLY (`rules/VerdictConfidence`).
 | GET | `/api/notifications/stream` | Server-Sent Events: `unread-count` and `notification` events (live dashboard) |
 | PUT | `/api/notifications/{id}/read` | Marks one as read |
 | PUT | `/api/notifications/read-all` | Marks all as read → `{marked}` |
-| GET | `/api/notifications/email-status` | `{enabled, address}`: whether alerts are also e-mailed (server has `MAIL_HOST`) and to which address |
+| GET | `/api/notifications/email-status` | `{enabled: true, mode: "SMTP" \| "LOG", delivering, from, address}`: SMTP = really sent from `from` (default `pricepulse.pk@gmail.com`); LOG = no mail password, each e-mail is written to the server log |
+| POST | `/api/notifications/email-test` | Sends a test e-mail to the caller's own address → `{delivered, mode, from, address}`; 400 if one was sent in the last minute |
 
 A target alert is sent **once** when the price reaches the target and is armed again when the price goes back above it.
 A drop of 20% or more in one step sends a percentage-drop alert.
 Watchers are also told when a product gets its first real verdict, and when more history changes the outcome
 (Genuine Deal, Inflated Discount, Permanent Sale); an outcome a watcher was already told is not repeated.
-With `MAIL_HOST` set, each of these alerts is also e-mailed to the shopper's account address (`AlertEmailService`).
+Each of these alerts is also e-mailed to the shopper's account address from `pricepulse.pk@gmail.com` (`AlertEmailService`); without `MAIL_PASSWORD` the e-mail is written to the server log instead.
 
 ## Admin
 
@@ -64,6 +65,8 @@ With `MAIL_HOST` set, each of these alerts is also e-mailed to the shopper's acc
 | GET, POST | `/api/admin/stores` | List stores / add a store `{name, domain, currency}` |
 | PUT | `/api/admin/stores/{id}` | `{supported: true \| false}` |
 | GET | `/api/admin/summary` | Prices and verdicts per store |
+| GET | `/api/admin/overview` | KPI cards: `shoppers`, `activeExtensionUsers` (sent a price in `activeDays` = 30 days), `trackedProducts`, `observations`, `flaggedWaiting`, `supportedStores`, `stores` |
+| GET | `/api/admin/extension-users` | Shoppers with `maskedEmail`, `lastActivity` (latest price sent or product watched), `pricesSent`, `watching`, `status` (`ACTIVE` 7 days, `IDLE` 30 days, `INACTIVE`, `NO_ACTIVITY`); most recent first, at most 200 |
 | POST | `/api/admin/tracker/run` | Runs the automatic price collection now |
 | POST | `/api/admin/products/{id}/archive-lookup` | Looks for older prices in the Internet Archive |
 | POST | `/api/admin/products/{id}/reanalyse` | Works the verdict out again from the current history |

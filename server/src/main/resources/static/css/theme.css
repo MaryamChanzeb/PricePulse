@@ -658,3 +658,246 @@ body {
 .pp-toolbar .btn { flex-shrink: 0; overflow: visible; }
 .pp-spark-tip.pp-tip-start { transform: translate(-8px, calc(-100% - 12px)); }
 .pp-spark-tip.pp-tip-end { transform: translate(calc(-100% + 8px), calc(-100% - 12px)); }
+
+/* =====================================================================
+   v1.2: every section in its own rounded container, deep-teal footer
+   ===================================================================== */
+body { background-color: #F2F8F7; }
+
+/* container boxes: Home sections, view headings and the content panels */
+.pp-block, .pp-panel, .pp-view-head {
+  background: rgba(255, 255, 255, .62); border: 1px solid var(--pp-hairline); border-radius: 28px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 12px 32px rgba(15, 92, 84, .07);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.pp-block { margin-top: 28px; padding: 32px; }
+.pp-panel { padding: 24px; margin-bottom: 24px; }
+.pp-view-head { padding: 24px 28px; margin: 8px 0 24px; }
+.pp-view > .pp-card, .pp-view > .row, .pp-view > aside { margin-bottom: 24px; }
+.pp-panel .pp-toolbar { box-shadow: none; background: rgba(255, 255, 255, .8); }
+.pp-panel #compare-results:empty { display: none; }
+.pp-tips { border-radius: 28px; padding: 24px 28px; }
+
+/* lift on hover for every card (-0.5 = 2px) */
+.pp-watch-card, .pp-result-card { transition: transform .2s var(--pp-ease), box-shadow .2s var(--pp-ease); }
+.pp-watch-card:hover, .pp-result-card:hover { transform: translateY(-2px); box-shadow: var(--pp-shadow-lift); }
+
+/* footer in the logo's deep teal, ivory text, amber accents */
+.pp-footer {
+  background: linear-gradient(135deg, #136F63 0%, #0F5C54 55%, #0B4741 100%);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-top: 3px solid var(--pp-amber); color: #F8F5EC; position: relative; overflow: hidden;
+}
+.pp-footer::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(520px 260px at 92% 0%, rgba(245, 158, 11, .18), transparent 70%);
+}
+.pp-footer .container { position: relative; }
+.pp-footer .pp-muted, .pp-footer p { color: rgba(248, 245, 236, .82) !important; }
+.pp-footer-brand, .pp-footer-brand:hover { color: #FFFDF7; }
+.pp-footer-brand img { background: #FFFDF7; border-radius: 8px; padding: 2px; }
+.pp-footer-title { color: var(--pp-amber); }
+.pp-footer a:not(.pp-footer-brand) { color: #FFFDF7; }
+.pp-footer a:not(.pp-footer-brand):hover { color: #FBBF24; }
+
+@media (max-width: 575.98px) {
+  .pp-block { padding: 20px 16px; border-radius: 22px; }
+  .pp-panel { padding: 14px; border-radius: 22px; }
+  .pp-view-head { padding: 18px; border-radius: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-watch-card:hover, .pp-result-card:hover { transform: none; }
+}
+.pp-mini-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+
+/* =====================================================================
+   v1.3: navbar hover, teal feature cards with shimmer, tinted workflow cards,
+   boxed footer, admin operations dashboard
+   ===================================================================== */
+
+/* ---------- navbar hover ---------- */
+.pp-navbar .navbar-brand { transition: transform .2s var(--pp-ease); }
+.pp-navbar .navbar-brand:hover { transform: translateY(-1px); }
+.pp-navbar .navbar-brand:hover .pp-logo { transform: rotate(-6deg) scale(1.06); }
+.pp-navbar .pp-logo { transition: transform .25s var(--pp-ease); }
+.pp-navbar .nav-link { border-radius: 999px; transition: background-color .2s ease, color .2s ease, transform .2s var(--pp-ease); }
+.pp-navbar .nav-link:not(.active)::before {
+  content: ""; position: absolute; left: 50%; right: 50%; bottom: 5px; height: 2px; border-radius: 2px;
+  background: var(--pp-amber); transition: left .25s var(--pp-ease), right .25s var(--pp-ease); pointer-events: none;
+}
+.pp-navbar .navbar-nav .nav-link:not(.active):hover,
+.pp-navbar .navbar-nav.has-indicator .nav-link:not(.active):hover,
+.pp-navbar .navbar-nav .nav-link:not(.active):focus-visible {
+  background: rgba(19, 111, 99, .09); color: var(--pp-teal-dark); transform: translateY(-1px);
+}
+.pp-navbar .nav-link:not(.active):hover::before, .pp-navbar .nav-link:not(.active):focus-visible::before { left: 16px; right: 16px; }
+.pp-navbar .nav-link.active:hover { transform: translateY(-1px); }
+.pp-navbar #nav-user-name {
+  padding: 6px 12px; border-radius: 999px; background: rgba(19, 111, 99, .06); border: 1px solid transparent;
+  transition: background-color .2s ease, border-color .2s ease, transform .2s var(--pp-ease);
+}
+.pp-navbar #nav-user-name:empty { display: none; }
+.pp-navbar #nav-user-name:hover { background: rgba(19, 111, 99, .12); border-color: var(--pp-hairline); transform: translateY(-1px); }
+.pp-btn-logout { transition: background-color .2s ease, color .2s ease, transform .2s var(--pp-ease), box-shadow .2s ease; }
+.pp-btn-logout:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(15, 92, 84, .25); }
+.pp-navbar .btn-bell { transition: background-color .2s ease, color .2s ease, transform .2s var(--pp-ease); }
+.pp-navbar .btn-bell:hover { transform: translateY(-1px) rotate(-8deg); }
+
+/* ---------- "How Price Pulse protects shoppers": deep-teal gradient cards ---------- */
+.pp-feature {
+  position: relative; overflow: hidden; isolation: isolate; color: #F8FAF9; border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 24px; padding: 24px; background: linear-gradient(135deg, #136F63 0%, #1E8E7E 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, 0 12px 28px rgba(15, 92, 84, .22);
+  transition: transform .25s var(--pp-ease), box-shadow .25s var(--pp-ease), border-color .25s ease;
+}
+.col-xl-3:nth-child(2) .pp-feature { background: linear-gradient(135deg, #0B4741 0%, #136F63 100%); }
+.col-xl-3:nth-child(3) .pp-feature { background: linear-gradient(135deg, #0F5C54 0%, #1F6F7A 100%); }
+.col-xl-3:nth-child(4) .pp-feature { background: linear-gradient(135deg, #115E59 0%, #2A9D8F 100%); }
+.pp-feature h3 { color: #FFFFFF; }
+.pp-feature p { color: rgba(248, 250, 249, .88); }
+.pp-feature strong { color: #FCD34D; }
+.pp-feature-icon {
+  position: relative; z-index: 1; width: 48px; height: 48px; border-radius: 14px; color: #FFFFFF;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .08));
+  border: 1px solid rgba(255, 255, 255, .28); box-shadow: 0 6px 16px rgba(0, 0, 0, .12);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.col-xl-3:nth-child(even) .pp-feature-icon {
+  background: linear-gradient(135deg, #FBBF24, #D97706); border-color: rgba(255, 255, 255, .35); color: #1F2937;
+  box-shadow: 0 6px 16px rgba(217, 119, 6, .35);
+}
+.pp-feature-icon svg { width: 24px; height: 24px; }
+.pp-feature-mark {
+  position: absolute; right: -18px; bottom: -22px; width: 132px; height: 132px; z-index: -1;
+  color: rgba(255, 255, 255, .1); transform: rotate(-12deg); transition: transform .4s var(--pp-ease), color .3s ease;
+}
+.pp-feature::after, .pp-kpi::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .22) 48%, transparent 66%);
+  transform: translateX(-120%); transition: transform .8s var(--pp-ease);
+}
+.pp-feature:hover::after, .pp-kpi:hover::after { transform: translateX(120%); }
+.pp-feature:hover {
+  transform: translateY(-4px); border-color: rgba(245, 158, 11, .55);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .2) inset, 0 20px 40px rgba(15, 92, 84, .32), 0 0 0 3px rgba(245, 158, 11, .14);
+}
+.pp-feature:hover .pp-feature-mark { transform: rotate(-4deg) scale(1.06); color: rgba(255, 255, 255, .16); }
+
+/* ---------- workflow cards: tinted glass, not plain white ---------- */
+.pp-steps li.pp-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, .85) 0%, rgba(234, 245, 243, .8) 55%, rgba(253, 246, 231, .75) 100%);
+  border: 1px solid rgba(19, 111, 99, .18); border-radius: 20px;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 8px 22px rgba(15, 92, 84, .08);
+  transition: transform .25s var(--pp-ease), box-shadow .25s var(--pp-ease), border-color .25s ease;
+}
+.pp-steps li.pp-card:nth-child(even) {
+  background: linear-gradient(135deg, rgba(234, 245, 243, .9) 0%, rgba(255, 255, 255, .82) 50%, rgba(253, 246, 231, .8) 100%);
+}
+.pp-steps li.pp-card:hover { transform: translateY(-3px); border-color: rgba(19, 111, 99, .35); box-shadow: var(--pp-shadow-lift); }
+.pp-step-no { transition: transform .3s var(--pp-ease); }
+.pp-steps li.pp-card:nth-child(even) .pp-step-no {
+  color: #FFFFFF; background: linear-gradient(135deg, var(--pp-teal), var(--pp-teal-dark)); box-shadow: 0 4px 10px rgba(19, 111, 99, .3);
+}
+.pp-steps li.pp-card:hover .pp-step-no { transform: scale(1.1) rotate(-8deg); }
+
+/* ---------- footer: a rounded deep-teal box ---------- */
+.pp-footer { background: none; border-top: 0; padding: 0 0 28px; margin-top: 40px; overflow: visible; color: #F8F5EC; }
+.pp-footer::before { display: none; }
+.pp-footer > .container {
+  position: relative; overflow: hidden; border-radius: 28px; padding: 36px 32px 28px;
+  background: linear-gradient(135deg, #136F63 0%, #0F5C54 55%, #0B4741 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .15) inset, 0 18px 40px rgba(15, 92, 84, .25);
+  border: 1px solid rgba(245, 158, 11, .25);
+}
+.pp-footer > .container::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(520px 260px at 95% 0%, rgba(245, 158, 11, .2), transparent 70%);
+}
+.pp-footer > .container::after {
+  content: ""; position: absolute; left: 32px; right: 32px; top: 0; height: 3px; border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, transparent, var(--pp-amber), transparent);
+}
+.pp-footer > .container > * { position: relative; }
+
+/* ---------- e-mail status ---------- */
+.pp-email-from { color: var(--pp-teal-dark); }
+
+/* ---------- admin operations dashboard ---------- */
+.pp-admin-tag {
+  display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
+  letter-spacing: .06em; text-transform: uppercase; color: #1F2937; background: linear-gradient(135deg, #FBBF24, #F59E0B); vertical-align: middle;
+}
+.pp-admin-block { scroll-margin-top: 100px; }
+.pp-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.pp-kpi.pp-skeleton { height: 112px; border-radius: 22px; }
+.pp-kpi:not(.pp-skeleton) {
+  position: relative; overflow: hidden; isolation: isolate; display: flex; gap: 16px; align-items: center;
+  padding: 22px; border-radius: 22px; color: #FFFFFF; border: 1px solid rgba(255, 255, 255, .14);
+  background: linear-gradient(135deg, #136F63 0%, #2A9D8F 100%);
+  box-shadow: 0 12px 28px rgba(15, 92, 84, .2); transition: transform .25s var(--pp-ease), box-shadow .25s var(--pp-ease);
+}
+.pp-kpi-1:not(.pp-skeleton) { background: linear-gradient(135deg, #0B4741 0%, #136F63 100%); }
+.pp-kpi-2:not(.pp-skeleton) { background: linear-gradient(135deg, #0F5C54 0%, #1F6F7A 100%); }
+.pp-kpi.pp-kpi-alert { background: linear-gradient(135deg, #B45309 0%, #F59E0B 100%); box-shadow: 0 12px 28px rgba(217, 119, 6, .3); }
+.pp-kpi:not(.pp-skeleton):hover { transform: translateY(-3px); box-shadow: 0 20px 40px rgba(15, 92, 84, .3); }
+.pp-kpi-icon {
+  flex: 0 0 52px; height: 52px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .22); position: relative; z-index: 1;
+}
+.pp-kpi-icon svg { width: 26px; height: 26px; fill: none; stroke: #FFFFFF; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pp-kpi-mark {
+  position: absolute; right: -14px; bottom: -20px; width: 120px; height: 120px; z-index: -1; transform: rotate(-12deg);
+  fill: none; stroke: rgba(255, 255, 255, .1); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round;
+}
+.pp-kpi > div { position: relative; z-index: 1; }
+.pp-kpi-value { display: block; font-size: 2rem; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.pp-kpi-label { display: block; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin-top: 4px; }
+.pp-kpi-note { display: block; color: rgba(255, 255, 255, .78); font-size: 12.5px; }
+
+.pp-table-wrap { border-radius: 18px; border: 1px solid var(--pp-hairline); background: rgba(255, 255, 255, .78); overflow: hidden; }
+.pp-table { --bs-table-bg: transparent; }
+.pp-table thead th {
+  font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #4B5563;
+  background: rgba(19, 111, 99, .06); border-bottom: 1px solid var(--pp-hairline); white-space: nowrap; padding: 12px 14px;
+}
+.pp-table td { padding: 12px 14px; border-color: rgba(19, 111, 99, .08); }
+.pp-table tbody tr { transition: background-color .15s ease; }
+.pp-table tbody tr:hover { background: rgba(19, 111, 99, .045); }
+.pp-avatar {
+  flex: 0 0 36px; width: 36px; height: 36px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 800; color: #FFFFFF; background: linear-gradient(135deg, var(--pp-teal), var(--pp-teal-dark));
+}
+.pp-avatar-store { background: linear-gradient(135deg, #FBBF24, var(--pp-amber-dark)); color: #1F2937; }
+.pp-role { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--pp-teal-dark); background: rgba(19, 111, 99, .1); }
+.pp-empty {
+  padding: 18px 20px; border-radius: 18px; border: 1px dashed rgba(19, 111, 99, .3); background: rgba(255, 255, 255, .6); color: #374151;
+}
+.pp-admin-search { min-width: 200px; border-radius: 999px; }
+.pp-store-form { padding: 18px; border-radius: 18px; border: 1px solid var(--pp-hairline); background: rgba(255, 255, 255, .72); }
+.pp-store-rows { display: grid; gap: 10px; }
+.pp-store-row {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--pp-hairline);
+  background: rgba(255, 255, 255, .8); transition: transform .2s var(--pp-ease), box-shadow .2s var(--pp-ease);
+}
+.pp-store-row:hover { transform: translateY(-2px); box-shadow: var(--pp-shadow-soft); }
+.pp-store-row .btn { height: 36px; display: inline-flex; align-items: center; padding: 0 16px; }
+.pp-store-off { opacity: .72; }
+.pp-store-off .pp-avatar-store { filter: grayscale(1); }
+
+@media (max-width: 991.98px) {
+  .pp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 575.98px) {
+  .pp-kpis { grid-template-columns: 1fr; }
+  .pp-footer > .container { border-radius: 22px; padding: 26px 18px 20px; width: calc(100% - 16px); }
+  .pp-store-row { flex-wrap: wrap; }
+  .pp-admin-search { min-width: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-feature::after, .pp-kpi::after, .pp-navbar .nav-link::before { display: none; }
+  .pp-feature:hover, .pp-kpi:hover, .pp-steps li.pp-card:hover, .pp-store-row:hover,
+  .pp-navbar .nav-link:hover, .pp-navbar .navbar-brand:hover, .pp-btn-logout:hover { transform: none !important; }
+  .pp-feature:hover .pp-feature-mark, .pp-steps li.pp-card:hover .pp-step-no { transform: none; }
+}
+.pp-feature > h3, .pp-feature > p, .pp-kpi > div { position: relative; z-index: 1; }

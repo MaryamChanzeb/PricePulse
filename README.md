@@ -16,7 +16,8 @@ Instructor: Engr. Saad Mazhar Khan
 - Says how sure each verdict is: **High** or **Medium confidence** (from history length, number of checks, other stores' prices and the size of the claimed discount) or **Early Tracking**.
 - Dashboard with five views, switched without reloading: **Home** ("Is that discount real?" check, how it works, live market snapshot, workflow), **Watchlist** (filters All / Near target / Triggered / Early tracking, sorting, CSV export), **Compare**, **Alerts** (filters, e-mail status) and **Sample store** (test pages with the verdict each should get). Addresses `dashboard.html#home`, `#watchlist`, `#compare`, `#alerts`, `#store`.
 - Dashboard **Compare** view: search every tracked product (or paste a page address), filter by verdict (Genuine Deals, Inflated Discounts, Permanent Sales, Early Tracking) and store, sort by lowest price, and open "Compare stores" with the **Best price** marked.
-- Optional **e-mail alerts**: when a watched product reaches its target, or its price history settles the verdict (Genuine Deal or Inflated Discount, or a later change between them), the shopper also gets an e-mail with the prices, the 30-day lowest and highest, the verdict and links back to the dashboard. Each outcome is e-mailed once.
+- **E-mail alerts** from `pricepulse.pk@gmail.com`: when a watched product reaches its target, or its price history settles the verdict (Genuine Deal or Inflated Discount, or a later change between them), the shopper also gets an e-mail with the prices, the 30-day lowest and highest, the verdict and links back to the dashboard. Each outcome is e-mailed once. Without the mail password the server writes each e-mail to its log instead (`[Email Alert -> user from pricepulse.pk@gmail.com]`); the Alerts view shows which mode is on and has a **Send test alert** button.
+- **Admin portal**: KPI cards (shoppers, active extension users, tracked products, price observations, flagged prices, supported stores), an **Extension users** table (masked address, last extension activity, prices sent, products watched, status), flagged-price moderation, store management and the summary per store.
 - Exports the watchlist and a product's price history as CSV, and copies or shares a short "deal card" with the verdict.
 
 ## Technology
@@ -97,12 +98,12 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 | Popup on a product page | Verdict, "Last 30 days" lowest / highest with a trend line, and "Other stores" with the same product's price |
 | Extension popup on a product page > Watch with a target above the price | "Watching..."; popup > **Watchlist** shows a summary; **Open full watchlist** opens http://localhost:8080/dashboard.html#watchlist already logged in |
 | Dashboard **Watchlist** | One card per product: now / target / 30-day lowest and highest, trend line with the target dashed (hover a point for its price), verdict or Early Tracking, Price history, Edit target, Compare stores, Remove; chips Near target / Triggered / Early tracking and the sort list change the cards; works on a phone |
-| Dashboard **Home**, **Alerts**, **Sample store** | Home: hero check box, market snapshot with verdict counts; Alerts: Unread / Price drops / Verdicts filters and "E-mail alerts on/off"; Sample store: 7 test products with the expected verdict |
+| Dashboard **Home**, **Alerts**, **Sample store** | Home: hero check box, market snapshot with verdict counts; Alerts: Unread / Price drops / Verdicts filters, e-mail status ("Sent from pricepulse.pk@gmail.com") and **Send test alert**; Sample store: 7 test products with the expected verdict |
 | A second account records a price at or below your target | Toast on the open dashboard within a second; a Chrome desktop notification and the icon number within 30 seconds (also with the popup closed); the alert is in the dashboard **Alerts** tab (Mark as read, Mark all as read) and the popup Alerts tab |
 | Dashboard **Edit target** | Quick choices −5% / −10% / −20% of today's price and a slider; "Target saved" toast |
 | Dashboard **Compare** (or type in the "Is that discount real?" box) | Products with price and verdict; chips filter by verdict, store list, sort by lowest price; **Compare stores** shows the same product at other stores with **Best price** |
 | Product page | Chart with 30/90 days, lowest (green) and highest (red) points, the claimed "was" price dashed; confidence badge with its reasons; **Share deal card**; **CSV**; other stores with the best price |
-| With `MAIL_HOST` set: a watched product reaches the target, or gets its first real verdict | The alert appears on the dashboard and the same alert arrives by e-mail at the account's address (product, store, prices, 30-day lowest/highest, verdict, links); the same verdict is never e-mailed twice |
+| With `MAIL_PASSWORD` set: a watched product reaches the target, or gets its first real verdict | The alert appears on the dashboard and the same alert arrives by e-mail at the account's address (product, store, prices, 30-day lowest/highest, verdict, links); the same verdict is never e-mailed twice |
 | http://localhost:8080/api/health | `{"status":"UP","database":"UP","version":"1.0.0",...}` (503 when the database is down) |
 | Log in on http://localhost:8080/ with the ADMIN_EMAIL / ADMIN_PASSWORD account | Admin panel: flagged prices (approve/reject), stores (add, enable, disable), summary |
 | Stop the server, open the popup | "Price Pulse is offline"; store pages keep working |
@@ -201,7 +202,7 @@ The server runs anywhere that runs a Docker image (Render, Railway, Fly.io); the
    | `JWT_SECRET` | 32+ random characters (a new one, not the local one) |
    | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | the admin account created at the first start |
    | `TRACKER_ALLOWED_LOCAL_HOSTS` | empty (there is no local Sample Store online) |
-   | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | optional, for e-mail alerts (for Gmail: `smtp.gmail.com`, `587`, your address, an **app password**). Leave `MAIL_HOST` empty to switch e-mail off; nothing else changes |
+   | `MAIL_PASSWORD` | the Gmail **app password** of `pricepulse.pk@gmail.com`; e-mail alerts are then really sent. Without it each alert e-mail is written to the server log. `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_FROM` default to `smtp.gmail.com`, `587`, `pricepulse.pk@gmail.com`, `pricepulse.pk@gmail.com` and only need setting for another mail server |
    | `APP_URL` | the server's own address, used for the links in e-mails |
 
    Every variable is listed in `.env.example` (example values only).

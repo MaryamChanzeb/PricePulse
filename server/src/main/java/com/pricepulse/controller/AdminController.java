@@ -1,9 +1,11 @@
 package com.pricepulse.controller;
 
+import com.pricepulse.dto.AdminOverviewResponse;
 import com.pricepulse.dto.AdminSummaryResponse;
 import com.pricepulse.dto.ArchiveLookupResponse;
 import com.pricepulse.dto.DecisionRequest;
 import com.pricepulse.dto.DiscoveryResponse;
+import com.pricepulse.dto.ExtensionUserResponse;
 import com.pricepulse.dto.TrackerRunResponse;
 import com.pricepulse.dto.VerdictResponse;
 import com.pricepulse.dto.FlaggedObservationResponse;
@@ -12,6 +14,7 @@ import com.pricepulse.dto.StoreResponse;
 import com.pricepulse.dto.StoreStatusRequest;
 import com.pricepulse.model.ObservationStatus;
 import com.pricepulse.security.AuthenticatedUser;
+import com.pricepulse.service.AdminInsightsService;
 import com.pricepulse.service.AdminService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -34,9 +37,23 @@ import java.util.Map;
 public class AdminController {
 
     private final AdminService adminService;
+    private final AdminInsightsService insightsService;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, AdminInsightsService insightsService) {
         this.adminService = adminService;
+        this.insightsService = insightsService;
+    }
+
+    /** KPI cards of the admin dashboard. */
+    @GetMapping("/overview")
+    public AdminOverviewResponse overview(@AuthenticationPrincipal AuthenticatedUser caller) {
+        return insightsService.overview(caller.id());
+    }
+
+    /** Shoppers and their Chrome extension activity (prices sent, products watched, last activity). */
+    @GetMapping("/extension-users")
+    public List<ExtensionUserResponse> extensionUsers(@AuthenticationPrincipal AuthenticatedUser caller) {
+        return insightsService.extensionUsers(caller.id());
     }
 
     @GetMapping("/flagged")

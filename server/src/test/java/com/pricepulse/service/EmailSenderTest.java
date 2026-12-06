@@ -22,10 +22,22 @@ class EmailSenderTest {
             "plain text", "<p>html</p>");
 
     @Test
-    void withoutMailHostItIsOffAndSendsNothing() {
+    void withoutMailHostItLogsInsteadOfSending() {
         EmailSender sender = new EmailSender("", 587, "", "", "", true);
         assertThat(sender.isEnabled()).isFalse();
+        assertThat(sender.mode()).isEqualTo(EmailSender.Mode.LOG);
+        assertThat(sender.from()).isEqualTo("pricepulse.pk@gmail.com");
         assertThat(sender.send(message)).isFalse();
+    }
+
+    @Test
+    void gmailDefaultsNeedOnlyThePassword() {
+        EmailSender noPassword = new EmailSender("smtp.gmail.com", 587, "pricepulse.pk@gmail.com", "", "", true);
+        assertThat(noPassword.mode()).isEqualTo(EmailSender.Mode.LOG);
+
+        EmailSender withPassword = new EmailSender("smtp.gmail.com", 587, "pricepulse.pk@gmail.com", "app-password", "", true);
+        assertThat(withPassword.mode()).isEqualTo(EmailSender.Mode.SMTP);
+        assertThat(withPassword.from()).isEqualTo("pricepulse.pk@gmail.com");
     }
 
     @Test
