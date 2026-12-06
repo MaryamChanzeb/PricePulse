@@ -58,7 +58,6 @@
     }
     if (name === 'alerts') {
       loadAlerts();
-      loadEmailStatus();
     } else if (name === 'compare' && !compareLoaded) {
       runCompare();
     } else if (name === 'home' && !snapshotLoaded) {
@@ -866,55 +865,6 @@
     alertItems = notifications;
     renderAlerts();
   }
-
-  // E-mail alerts: on when the server has MAIL_HOST set; they go to the account's address.
-  let emailStatusLoaded = false;
-  async function loadEmailStatus() {
-    if (emailStatusLoaded) {
-      return;
-    }
-    const box = document.getElementById('email-status');
-    try {
-      const status = await PP.api('/notifications/email-status');
-      emailStatusLoaded = true;
-      const smtp = status.mode === 'SMTP';
-      const pill = PP.el('span', 'pp-pill ' + (smtp ? 'pp-pill-good' : 'pp-pill-wait'),
-        smtp ? 'E-mail alerts active' : 'E-mail alerts active · log mode');
-      const from = PP.el('span', 'd-block mt-2 small fw-semibold pp-email-from', 'Sent from ' + status.from);
-      const text = PP.el('span', 'd-block mt-1');
-      if (smtp) {
-        text.append(document.createTextNode('Every alert in this feed is also e-mailed to '),
-          PP.el('strong', null, status.address), document.createTextNode('.'));
-      } else {
-        text.append(document.createTextNode('Alerts for '), PP.el('strong', null, status.address),
-          document.createTextNode(' are written to the server log until the server owner adds the mail password '
-            + '(MAIL_PASSWORD). Every alert still appears here.'));
-      }
-      box.replaceChildren(pill, from, text);
-    } catch (error) {
-      box.textContent = 'E-mail status unavailable: ' + error.message;
-    }
-  }
-
-  // "Send test alert": a sample e-mail to the shopper's own address (the server allows one a minute).
-  document.getElementById('btn-email-test').addEventListener('click', async (event) => {
-    const button = event.currentTarget;
-    PP.busy(button, true);
-    try {
-      const result = await PP.api('/notifications/email-test', { method: 'POST' });
-      if (result.delivered) {
-        PP.toast('Test e-mail sent to ' + result.address + ' from ' + result.from + '.', 'success', 'Check your inbox');
-      } else if (result.mode === 'LOG') {
-        PP.toast('Written to the server log as an e-mail to ' + result.address + ' (no mail password on this server).',
-          'info', 'Test alert logged');
-      } else {
-        PP.toast('The mail server did not accept the e-mail. The server log has the reason.', 'warning', 'Not sent');
-      }
-    } catch (error) {
-      PP.toast(error.message, 'warning', 'Test alert');
-    }
-    PP.busy(button, false);
-  });
 
   document.getElementById('btn-read-all').addEventListener('click', async (event) => {
     const button = event.currentTarget;

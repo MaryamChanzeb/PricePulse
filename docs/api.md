@@ -48,7 +48,7 @@ a product without enough history is EARLY (`rules/VerdictConfidence`).
 | PUT | `/api/notifications/{id}/read` | Marks one as read |
 | PUT | `/api/notifications/read-all` | Marks all as read → `{marked}` |
 | GET | `/api/notifications/email-status` | `{enabled: true, mode: "SMTP" \| "LOG", delivering, from, address}`: SMTP = really sent from `from` (default `pricepulse.pk@gmail.com`); LOG = no mail password, each e-mail is written to the server log |
-| POST | `/api/notifications/email-test` | Sends a test e-mail to the caller's own address → `{delivered, mode, from, address}`; 400 if one was sent in the last minute |
+| POST | `/api/notifications/email-test` | Sends a test e-mail to the caller's own address → `{delivered, mode, from, address}`; 400 if one was sent in the last minute (for checking the mail setup; the dashboard has no button for it) |
 
 A target alert is sent **once** when the price reaches the target and is armed again when the price goes back above it.
 A drop of 20% or more in one step sends a percentage-drop alert.

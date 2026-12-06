@@ -103,8 +103,14 @@
     try {
       overview = await PP.api('/admin/overview');
     } catch (error) {
-      PP.showAlert(pageAlert, error.message);
-      return;
+      if (error.status !== 404) {
+        PP.showAlert(pageAlert, error.message);
+        return;
+      }
+      overview = await overviewFromSummary(); // server started from an older build
+      if (!overview) {
+        return;
+      }
     }
     const grid = document.getElementById('kpis');
     grid.replaceChildren(...KPIS.map((kpi, index) => {
@@ -117,12 +123,34 @@
       const text = PP.el('div', 'min-w-0');
       text.append(value, PP.el('span', 'pp-kpi-label', kpi.label), PP.el('small', 'pp-kpi-note', kpi.note(overview)));
       card.append(badge, text, mark);
-      countUp(value, overview[kpi.key]);
+      if (overview[kpi.key] === null) {
+        value.textContent = '—';
+        card.title = 'Restart the server from the latest code to see this figure.';
+      } else {
+        countUp(value, overview[kpi.key]);
+      }
       return card;
     }));
     const badge = document.getElementById('nav-flagged-count');
     badge.textContent = String(overview.flaggedWaiting);
     badge.hidden = overview.flaggedWaiting === 0;
+  }
+
+  // An older server has no /admin/overview: the same cards from /admin/summary (active users unknown).
+  async function overviewFromSummary() {
+    let summary;
+    try {
+      summary = await PP.api('/admin/summary');
+    } catch (error) {
+      PP.showAlert(pageAlert, error.message);
+      return null;
+    }
+    const sum = (field) => summary.stores.reduce((total, store) => total + Number(store[field] || 0), 0);
+    return {
+      shoppers: summary.shoppers, activeExtensionUsers: null, activeDays: 30, trackedProducts: sum('products'),
+      observations: sum('observations'), flaggedWaiting: summary.flaggedWaiting,
+      supportedStores: summary.stores.filter((store) => store.supported).length, stores: summary.stores.length
+    };
   }
 
   // ---------- extension users ----------
@@ -189,7 +217,13 @@
     try {
       users = await PP.api('/admin/extension-users');
     } catch (error) {
-      PP.showAlert(pageAlert, error.message);
+      const empty = document.getElementById('users-empty');
+      empty.textContent = error.status === 404
+        ? 'This server was started from an older build without the extension users list. Stop it and start it again '
+          + 'from the latest code (for example: cd server, then mvn spring-boot:run) to see this table.'
+        : 'Extension users could not load: ' + error.message;
+      empty.hidden = false;
+      document.getElementById('users-wrap').hidden = true;
       return;
     }
     renderUsers();
