@@ -492,6 +492,57 @@
   }
   watchSort.addEventListener('change', renderWatchlist);
 
+  // ---------- + Add by link (wireframe Screen 2) ----------
+
+  const linkForm = document.getElementById('form-link');
+  const linkToggle = document.getElementById('btn-add-link');
+  const linkMessage = document.getElementById('link-message');
+  const LINK_HINT = linkMessage.textContent;
+
+  function linkNote(text, isError) {
+    linkMessage.textContent = text;
+    linkMessage.classList.toggle('text-danger', isError);
+    linkMessage.classList.toggle('pp-muted', !isError);
+  }
+
+  linkToggle.addEventListener('click', () => {
+    linkForm.hidden = !linkForm.hidden;
+    linkToggle.setAttribute('aria-expanded', String(!linkForm.hidden));
+    if (!linkForm.hidden) {
+      linkNote(LINK_HINT, false);
+      document.getElementById('link-url').focus();
+    }
+  });
+
+  linkForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const url = document.getElementById('link-url').value.trim();
+    const target = document.getElementById('link-target').value;
+    if (!/^https?:\/\/\S+$/i.test(url)) {
+      linkNote('Paste the full address of a product page, starting with https://', true);
+      return;
+    }
+    if (target !== '' && !(Number(target) > 0)) {
+      linkNote('The target price must be greater than zero.', true);
+      return;
+    }
+    const button = linkForm.querySelector('button[type="submit"]');
+    PP.busy(button, true);
+    linkNote('Reading the page…', false);
+    try {
+      const item = await PP.api('/watchlist/by-link', { method: 'POST',
+        body: { url: url, targetPrice: target === '' ? null : Number(target) } });
+      PP.toast(item.title + ': alert at ' + PP.rupees(item.targetPrice) + '.', 'success', 'Now watching');
+      linkForm.reset();
+      linkForm.hidden = true;
+      linkToggle.setAttribute('aria-expanded', 'false');
+      await loadWatchlist();
+    } catch (error) {
+      linkNote(error.message, true); // e.g. "Already in your watchlist" or "No product price could be read ..."
+    }
+    PP.busy(button, false);
+  });
+
   document.getElementById('btn-export-watchlist').addEventListener('click', () => {
     const shown = shownWatchItems();
     const rows = [['Product', 'Store', 'Current price (Rs)', 'Target price (Rs)', '30-day lowest (Rs)',

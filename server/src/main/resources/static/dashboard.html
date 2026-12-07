@@ -211,8 +211,26 @@
             <option value="title">Name A-Z</option>
           </select>
           <button type="button" class="btn btn-sm btn-outline-pp text-nowrap" id="btn-export-watchlist" hidden>Export CSV</button>
+          <button type="button" class="btn btn-sm btn-pp text-nowrap" id="btn-add-link" aria-expanded="false" aria-controls="form-link">+ Add by link</button>
         </div>
       </div>
+
+      <form id="form-link" class="pp-card p-3 mb-3" novalidate hidden>
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-md-7">
+            <label for="link-url" class="form-label small fw-semibold">Product page address</label>
+            <input id="link-url" type="url" class="form-control" maxlength="1000" placeholder="https://shop.pk/products/..." autocomplete="off">
+          </div>
+          <div class="col-7 col-md-3">
+            <label for="link-target" class="form-label small fw-semibold">Target price (optional)</label>
+            <input id="link-target" type="number" class="form-control" min="1" max="10000000" step="1" placeholder="5% below now">
+          </div>
+          <div class="col-5 col-md-2 d-grid">
+            <button type="submit" class="btn btn-pp">Watch</button>
+          </div>
+        </div>
+        <p id="link-message" class="small mt-2 mb-0 pp-muted" role="status">Price Pulse reads the page once and starts tracking its price.</p>
+      </form>
 
       <div id="watchlist-loading" class="row row-cols-1 row-cols-lg-2 g-3" aria-label="Loading">
         <div class="col"><div class="pp-skeleton"></div></div><div class="col"><div class="pp-skeleton"></div></div>

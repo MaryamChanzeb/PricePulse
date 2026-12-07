@@ -2,8 +2,10 @@ package com.pricepulse.controller;
 
 import com.pricepulse.dto.TargetRequest;
 import com.pricepulse.dto.WatchItemResponse;
+import com.pricepulse.dto.WatchLinkRequest;
 import com.pricepulse.dto.WatchRequest;
 import com.pricepulse.security.AuthenticatedUser;
+import com.pricepulse.service.LinkWatchService;
 import com.pricepulse.service.WatchlistService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -26,15 +28,25 @@ import java.util.List;
 public class WatchlistController {
 
     private final WatchlistService watchlistService;
+    private final LinkWatchService linkWatchService;
 
-    public WatchlistController(WatchlistService watchlistService) {
+    public WatchlistController(WatchlistService watchlistService, LinkWatchService linkWatchService) {
         this.watchlistService = watchlistService;
+        this.linkWatchService = linkWatchService;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public WatchItemResponse add(@AuthenticationPrincipal AuthenticatedUser caller, @Valid @RequestBody WatchRequest request) {
         return watchlistService.add(caller.id(), request.productId(), request.targetPrice());
+    }
+
+    /** "+ Add by link" (wireframe Screen 2): the server reads the page and watches its product. */
+    @PostMapping("/by-link")
+    @ResponseStatus(HttpStatus.CREATED)
+    public WatchItemResponse addByLink(@AuthenticationPrincipal AuthenticatedUser caller,
+                                       @Valid @RequestBody WatchLinkRequest request) {
+        return linkWatchService.add(caller.id(), request.url(), request.targetPrice());
     }
 
     @GetMapping

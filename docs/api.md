@@ -39,6 +39,7 @@ a product without enough history is EARLY (`rules/VerdictConfidence`).
 | Method | Path | What it does |
 |--------|------|--------------|
 | POST | `/api/watchlist` | `{productId, targetPrice}`; at most 20 products; 409 if already watched |
+| POST | `/api/watchlist/by-link` | `{url, targetPrice?}`; the server reads the public page, saves the price and watches the product (target 5% below when empty); 422 if no price can be read |
 | GET | `/api/watchlist` | Cards: current and target price, alert armed, verdict, 30-day lowest/highest, trend points, price checks, days tracked |
 | PUT | `/api/watchlist/{id}` | `{targetPrice}`; the alert is armed again |
 | DELETE | `/api/watchlist/{id}` | Stops watching |
