@@ -109,4 +109,26 @@ class PageReadersTest {
         assertThat(read("https://www.daraz.pk/products/haier-20l-i1969609715-s14056026528.html",
                 "<html><body>price built by JavaScript</body></html>")).isEmpty();
     }
+
+    private static final String OUTFITTERS_STYLE = "<script type=\"application/ld+json\">{\"@type\":\"Product\",\"name\":\"Perfume\","
+            + "\"offers\":{\"price\":\"3490\",\"priceCurrency\":\"PKR\"}}</script><h1>Perfume</h1>";
+
+    @Test
+    void theWasPriceIsReadBesideTheSameSalePrice() {
+        PageProduct product = read("https://shop.pk/products/perfume", OUTFITTERS_STYLE
+                + "<div class='price'><span><s class='price-item'>PKR 4,990</s></span><span>PKR 3,490</span><span>-30%</span></div>").orElseThrow();
+
+        assertThat(product.claimedOriginalPrice()).isEqualByComparingTo("4990");
+        assertThat(product.discountBadgeShown()).isTrue();
+    }
+
+    @Test
+    void anotherProductsWasPriceIsNotTaken() {
+        PageProduct product = read("https://shop.pk/products/perfume", OUTFITTERS_STYLE
+                + "<div class='price'>PKR 3,490</div>"
+                + "<div class='price'><s>PKR 9,990</s> PKR 7,990</div>"
+                + "<div class='product-card'><s>PKR 5,990</s> PKR 3,490</div>").orElseThrow();
+
+        assertThat(product.claimedOriginalPrice()).isNull();
+    }
 }

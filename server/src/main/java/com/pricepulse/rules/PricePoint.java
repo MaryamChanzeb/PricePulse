@@ -1,5 +1,6 @@
 package com.pricepulse.rules;
 
+import com.pricepulse.model.ObservationSource;
 import com.pricepulse.model.PriceObservation;
 
 import java.math.BigDecimal;
@@ -9,15 +10,30 @@ import java.time.Instant;
  * The part of an observation the rules need. The rules work on these small read-only records instead of
  * entities, so they can be tested with prepared price histories and no database (NFR-08).
  */
-public record PricePoint(BigDecimal price, BigDecimal claimedOriginalPrice, boolean discountBadgeShown, Instant observedAt) {
+public record PricePoint(BigDecimal price, BigDecimal claimedOriginalPrice, boolean discountBadgeShown, Instant observedAt,
+                         boolean seenByShopper) {
+
+    /** A price a shopper saw on the page. */
+    public PricePoint(BigDecimal price, BigDecimal claimedOriginalPrice, boolean discountBadgeShown, Instant observedAt) {
+        this(price, claimedOriginalPrice, discountBadgeShown, observedAt, true);
+    }
 
     public static PricePoint from(PriceObservation observation) {
         return new PricePoint(observation.getPrice(), observation.getClaimedOriginalPrice(),
-                observation.isDiscountBadgeShown(), observation.getObservedAt());
+                observation.isDiscountBadgeShown(), observation.getObservedAt(),
+                observation.getSource() == ObservationSource.SHOPPER);
     }
 
     /** True when the page showed a sale: a crossed-out price or a discount badge. */
     public boolean showsDiscount() {
         return claimedOriginalPrice != null || discountBadgeShown;
+    }
+
+    /**
+     * True when we know the product was NOT on sale. The server reads a page without showing it, so it can miss a
+     * crossed-out price; only a check in the shopper's browser counts as proof of the regular price (bug B14).
+     */
+    public boolean isRegularPrice() {
+        return seenByShopper && !showsDiscount();
     }
 }

@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Twin of GenericAdapter: any shop that publishes standard product data (Shopify, WooCommerce, Magento and others).
@@ -24,6 +26,12 @@ public class StructuredDataPageReader extends ProductPageReader {
     private static final String CROSSED_OUT = "del, s, strike, [class*=compare-at], [class*=compare_at], "
             + "[class*=old-price], [class*=was-price], [class*=price-was], [class*=original-price], "
             + "[class*=regular-price], [class*=price--compare], [class*=strike]";
+
+    private static final String NOT_THIS_PRODUCT = "header, footer, nav, [class*=product-tile], [class*=product-item], "
+            + "[class*=product-card], [class*=card__], [class*=grid-tile], [class*=related], [class*=recommend], [class*=drawer], "
+            + "[class*=cart-item]";
+    private static final Pattern AMOUNT = Pattern.compile("\\d[\\d,]*(?:\\.\\d+)?\\s*%?");
+    private static final int MAX_PRICE_BLOCK = 120; // "Regular price PKR 4,990 Sale price PKR 3,490 -30%"
 
     @Override
     public boolean handles(URI pageUri) {
@@ -41,6 +49,9 @@ public class StructuredDataPageReader extends ProductPageReader {
         BigDecimal claimed = product == null ? null : structuredOriginalPrice(product);
         if (claimed == null) {
             claimed = crossedOutNearPrice(page);
+        }
+        if (claimed == null) {
+            claimed = crossedOutBesideSamePrice(page, price);
         }
         return product(sku(page, product, pageUri), title(page, product), image(page, product), price, claimed,
                 claimed != null && claimed.compareTo(price) > 0, currency(page, product));
@@ -108,6 +119,46 @@ public class StructuredDataPageReader extends ProductPageReader {
         }
         Element crossed = area.selectFirst(CROSSED_OUT);
         return crossed == null ? null : parsePrice(crossed.text());
+    }
+
+    /**
+     * Shops such as Outfitters publish only the sale price as product data and show the "was" price as plain text. Take
+     * a crossed-out amount only when the same small block also shows this product's current price, and never one from
+     * a product tile, a menu or the cart (bug B14: without it a sale was saved as a regular price).
+     */
+    private static BigDecimal crossedOutBesideSamePrice(Document page, BigDecimal price) {
+        for (Element crossed : page.select(CROSSED_OUT)) {
+            BigDecimal was = parsePrice(crossed.text());
+            if (was == null || was.compareTo(price) <= 0 || crossed.closest(NOT_THIS_PRODUCT) != null) {
+                continue;
+            }
+            Element block = crossed.parent();
+            for (int level = 0; level < 3 && block != null && block.text().length() <= MAX_PRICE_BLOCK; level++) {
+                if (showsOnly(block.text(), price, was)) {
+                    return was;
+                }
+                block = block.parent();
+            }
+        }
+        return null;
+    }
+
+    /** The text shows the current price, and no amount other than it and the "was" price ("-30%" is not an amount). */
+    private static boolean showsOnly(String text, BigDecimal price, BigDecimal was) {
+        boolean priceShown = false;
+        Matcher amounts = AMOUNT.matcher(text);
+        while (amounts.find()) {
+            BigDecimal amount = parsePrice(amounts.group());
+            if (amount == null || amounts.group().endsWith("%")) {
+                continue;
+            }
+            if (amount.compareTo(price) == 0) {
+                priceShown = true;
+            } else if (amount.compareTo(was) != 0) {
+                return false; // a third price: this block is about more than one product
+            }
+        }
+        return priceShown;
     }
 
     private static String currency(Document page, JsonNode product) {

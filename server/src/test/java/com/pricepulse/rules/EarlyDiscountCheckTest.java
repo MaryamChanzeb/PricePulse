@@ -97,4 +97,13 @@ class EarlyDiscountCheckTest {
         assertThat(finding.assessment()).isEqualTo(EarlyAssessment.LOOKS_FAIR);
         assertThat(finding.reason()).contains("other stores' prices support");
     }
+
+    @Test
+    void aPriceReadByTheServerIsNotProofOfTheRegularPrice() {
+        PricePoint readByServer = new PricePoint(new BigDecimal("3490"), null, false, Instant.parse("2026-12-07T12:00:00Z"), false);
+
+        EarlyFinding finding = check.evaluate(List.of(readByServer), page("3490", "4990"), List.of());
+
+        assertThat(finding.assessment()).isEqualTo(EarlyAssessment.LOOKS_FAIR); // bug B14: was "looks suspicious"
+    }
 }

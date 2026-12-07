@@ -41,7 +41,7 @@ public class EarlyDiscountCheck {
         BigDecimal claimedPct = Prices.percentBelow(claimed, snapshot.price());
 
         // Only earlier checks WITHOUT a sale on show tell us the regular price; a check of the same sale says nothing.
-        List<PricePoint> regular = earlier.stream().filter(point -> !point.showsDiscount()).toList();
+        List<PricePoint> regular = earlier.stream().filter(PricePoint::isRegularPrice).toList();
         if (!regular.isEmpty()) {
             BigDecimal highest = highestPrice(regular);
             if (isMoreThanPercentAbove(claimed, highest, config.inflatedMarginPercent())) {
