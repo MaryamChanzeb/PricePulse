@@ -36,8 +36,11 @@
     INFO:                  { label: '',                     background: '#F0FDFA', text: '#115E59', border: '#0F766E' }
   };
 
+  const MAX_REINSERTS = 10;         // put the badge back if the shop redraws its price, but never fight the page
+
   let badgeHost = null;
   let handledUrl = null;
+  let reinserts = 0;
 
   function pickAdapterClass() {
     for (const AdapterClass of ADAPTER_CLASSES) {
@@ -124,6 +127,10 @@
 
     badgeHost = document.createElement('div');
     badgeHost.setAttribute('data-price-pulse', 'badge');
+    // From the outside the host looks like an empty <div>, and many shop themes (Shopify's standard theme, used by
+    // Outfitters) hide those with "div:empty { display: none }". Inline !important wins over the shop's CSS (bug B12).
+    badgeHost.style.setProperty('all', 'initial', 'important');
+    badgeHost.style.setProperty('display', 'block', 'important');
     const shadow = badgeHost.attachShadow({ mode: 'closed' });
 
     const css = document.createElement('style');
@@ -170,12 +177,49 @@
     }
     shadow.appendChild(box);
 
-    const priceElement = adapter.getPriceElement();
-    if (priceElement && priceElement.parentNode) {
-      priceElement.parentNode.insertBefore(badgeHost, priceElement.nextSibling);
+    const anchor = badgeAnchor(adapter.getPriceElement());
+    if (anchor) {
+      anchor.parentNode.insertBefore(badgeHost, anchor.nextSibling);
     } else {
       box.classList.add('pp-floating'); // no price element found: float at the top right instead
       document.documentElement.appendChild(badgeHost);
+    }
+  }
+
+  // The element the badge goes after. Often the price sits in a one-line row (price, old price, "-30%"); a box put
+  // inside that row would be squeezed. So go up to the first place where the badge gets its own full-width line,
+  // but never out of the part of the page that belongs to the price.
+  const BADGE_MIN_WIDTH = 260;
+  const BADGE_MAX_LEVELS = 5;
+
+  function badgeAnchor(priceElement) {
+    if (!priceElement || !priceElement.parentElement) {
+      return null;
+    }
+    let anchor = priceElement;
+    for (let level = 0; level < BADGE_MAX_LEVELS; level++) {
+      const parent = anchor.parentElement;
+      const style = window.getComputedStyle(parent);
+      const row = /flex/.test(style.display) && !/column/.test(style.flexDirection);
+      const cramped = row || /inline|grid|table/.test(style.display) || parent.clientWidth < BADGE_MIN_WIDTH;
+      if (!cramped || !parent.parentElement || parent === document.body || parent.querySelector('h1, button, form')) {
+        break;
+      }
+      anchor = parent;
+    }
+    return anchor;
+  }
+
+  // Shops redraw the price block when a size or colour is chosen, which throws the badge away. Put the same badge back.
+  function keepBadge() {
+    if (!badgeHost || badgeHost.isConnected || reinserts >= MAX_REINSERTS) {
+      return;
+    }
+    const AdapterClass = pickAdapterClass();
+    const anchor = AdapterClass ? badgeAnchor(new AdapterClass(document, window.location).getPriceElement()) : null;
+    if (anchor) {
+      reinserts++;
+      anchor.parentNode.insertBefore(badgeHost, anchor.nextSibling);
     }
   }
 
@@ -276,9 +320,11 @@
   async function checkPage() {
     try {
       if (window.location.href === handledUrl) {
+        keepBadge();
         return;
       }
       handledUrl = window.location.href;
+      reinserts = 0;
       const startUrl = handledUrl;
 
       const AdapterClass = pickAdapterClass();
