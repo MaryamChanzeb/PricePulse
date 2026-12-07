@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Price Pulse - High-fidelity prototype</title>
+<style>
+:root{--teal:#136F63;--deep:#0F5C54;--amber:#F59E0B;--amber-d:#D97706;--ink:#17302D;--muted:#5B7370;--line:#D9E5E3;--bg:#F2F8F7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,Arial,sans-serif}
+a{color:var(--teal)} h1{font-size:26px;margin:0} h2{font-size:18px;margin:0 0 12px} p{margin:0}
+.screens{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 20px;background:var(--ink);color:#fff;font-size:13px}
+.screens a{color:#CFE5E1;text-decoration:none;padding:4px 10px;border-radius:6px}.screens a.on{background:var(--amber);color:var(--ink);font-weight:600}
+.screen{display:none;max-width:1120px;margin:0 auto;padding:18px 20px 40px}.screen.on{display:block}
+.nav{display:flex;align-items:center;gap:20px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 18px;margin-bottom:22px}
+.nav b{display:flex;align-items:center;gap:9px;font-size:17px;margin-right:auto}.nav img{width:28px;height:28px}
+.nav a{text-decoration:none;color:var(--ink);padding:5px 2px;border-bottom:2px solid transparent}.nav a.on{border-color:var(--amber);font-weight:600}
+.bell{background:var(--amber);border-radius:20px;padding:1px 9px;font-weight:700;font-size:13px}.who{border:1px solid var(--line);border-radius:8px;padding:4px 12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}
+.btn{display:inline-block;border:0;border-radius:9px;padding:9px 18px;background:var(--amber);color:var(--ink);font:600 14px "Segoe UI",Arial;text-decoration:none;cursor:pointer}
+.btn.alt{background:#fff;border:1px solid var(--teal);color:var(--teal)}.btn.no{background:#fff;border:1px solid #DC2626;color:#B91C1C}.btn.teal{background:var(--teal);color:#fff}
+.sm{padding:5px 12px;font-size:13px}
+input{width:100%;padding:9px 12px;border:1px solid #B9CCC9;border-radius:8px;font:inherit}label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+.row{display:flex;gap:16px;align-items:center}.between{justify-content:space-between}.muted{color:var(--muted);font-size:13px}
+.pill{display:inline-block;border-radius:20px;padding:4px 14px;font-weight:600;font-size:13px;border:1px solid;min-width:140px;text-align:center}
+.good{background:#DCFCE7;color:#166534;border-color:#16A34A}.bad{background:#FEE2E2;color:#991B1B;border-color:#DC2626}.warn{background:#FEF3C7;color:#92400E;border-color:#F59E0B}.grey{background:#EEF1F1;color:#374151;border-color:#9CA3AF}
+.item{display:grid;grid-template-columns:56px 1fr 130px 130px 160px 90px;gap:16px;align-items:center;margin-bottom:12px}
+.pic{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--teal),var(--deep));color:#fff;display:grid;place-items:center;font-weight:700}
+.login{max-width:400px;margin:40px auto}.tabs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--teal);border-radius:9px;overflow:hidden;margin:16px 0 4px}
+.tabs button{border:0;padding:8px;background:#fff;color:var(--teal);font:600 14px "Segoe UI",Arial;cursor:pointer}.tabs .on{background:var(--teal);color:#fff}
+.error{margin-top:14px;border-radius:8px;padding:9px 12px;font-size:14px}
+.two{display:grid;grid-template-columns:2fr 1fr;gap:18px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line)}th{font-size:12px;color:var(--muted);text-transform:uppercase}
+.store{display:grid;grid-template-columns:1fr 340px;gap:24px}.shop{display:grid;grid-template-columns:300px 1fr;gap:26px}.photo{height:290px;background:#E7ECEC;border-radius:8px;display:grid;place-items:center;color:#7C8B89}
+.popup{padding:0;overflow:hidden}.popup header{background:var(--teal);color:#fff;padding:12px 16px;display:flex;gap:9px;align-items:center;font-weight:600}.popup img{width:24px}.popup>div{padding:14px 16px}
+@media(max-width:800px){.two,.store,.shop{grid-template-columns:1fr}.item{grid-template-columns:56px 1fr}.nav{flex-wrap:wrap}.wide{overflow-x:auto}}
+</style>
+</head>
+<body>
+<div class="screens"><span>Price Pulse prototype</span>
+  <a href="#s1">1 Login</a><a href="#s2">2 Watchlist</a><a href="#s3">3 Price history</a><a href="#s4">4 Store page</a><a href="#s5">5 Admin</a></div>
+
+<section class="screen" id="s1">
+  <div class="nav"><b><img src="logo.png" alt="">Price Pulse</b></div>
+  <div class="card login"><h1 style="text-align:center">Welcome back</h1>
+    <div class="tabs"><button class="on" data-tab="login">Log in</button><button data-tab="signup">Sign up</button></div>
+    <div id="name-row" hidden><label>Name</label><input value="Maryam"></div>
+    <label>Email</label><input value="maryam@mail.pk"><label>Password</label><input type="password" id="pw" value="Shopper123">
+    <label style="font-weight:400"><input type="checkbox" id="show" style="width:auto"> Show password</label>
+    <button class="btn" id="go" style="width:100%;margin-top:10px">LOG IN</button>
+    <p class="error bad" id="err" hidden>Invalid email or password</p>
+    <p class="muted" style="text-align:center;margin-top:14px">Try a wrong password to see the error. An admin goes to screen 5.</p></div>
+</section>
+
+<section class="screen" id="s2">
+  <div class="nav"><b><img src="logo.png" alt="">Price Pulse</b><a class="on" href="#s2">Watchlist</a><a href="#s3">Price history</a><span class="bell" id="bell">3</span><span class="who">Maryam</span></div>
+  <div class="row between" style="margin-bottom:16px"><h1>My watchlist (<span id="n">4</span> of 20)</h1><button class="btn" id="add">+ Add by link</button></div>
+  <div class="card" id="linkbox" hidden style="margin-bottom:12px"><div class="row"><input id="link" placeholder="https://shop.pk/products/..."><button class="btn teal" id="watch">Watch</button></div></div>
+  <div id="items"></div>
+</section>
+
+<section class="screen" id="s3">
+  <div class="nav"><b><img src="logo.png" alt="">Price Pulse</b><a href="#s2">Watchlist</a><a class="on" href="#s3">Price history</a><span class="bell">3</span><span class="who">Maryam</span></div>
+  <h1>Smart Watch X2</h1><p class="muted" style="margin-bottom:16px">Store: Daraz &nbsp; <a href="#s4">open on store</a></p>
+  <div class="two"><div class="card"><div class="row between"><h2>Price history</h2><div class="tabs" style="margin:0;width:200px" id="days"><button class="on" data-d="30">30 days</button><button data-d="90">90 days</button></div></div>
+    <svg viewBox="0 0 640 300" width="100%" role="img" aria-label="Price history"><g stroke="#E3ECEA"><path d="M50 40H620M50 105H620M50 170H620M50 235H620"/></g>
+      <path d="M50 52H620" stroke="#DC2626" stroke-width="2" stroke-dasharray="7 5"/><text x="56" y="44" font-size="13" fill="#B91C1C">Claimed original: Rs 9,999</text>
+      <path id="line" fill="none" stroke="#136F63" stroke-width="3"/><text x="50" y="285" font-size="12" fill="#5B7370" id="from"></text><text x="620" y="285" font-size="12" fill="#5B7370" text-anchor="end">today</text></svg>
+    <p class="muted">14 accepted prices, 1 flagged. Last seen 2 hours ago.</p></div>
+  <div><div class="card bad" style="border:1px solid #DC2626"><h2>Verdict: Inflated Discount</h2><p>Store claims 40% off.</p><p>Real discount: 4% (30-day median).</p><p style="margin-top:8px">The claimed price is higher than anything seen in the last 60 days.</p></div>
+    <div class="card" style="margin-top:18px"><label style="margin-top:0">Alert me when the price is at or below</label><div class="row"><input id="target" value="5000"><button class="btn" id="save">Save</button></div><p class="muted" id="saved" style="margin-top:8px">Status: armed (one alert per drop)</p></div></div></div>
+</section>
+
+<section class="screen" id="s4">
+  <div class="nav"><span class="muted" style="margin-right:auto">daraz.pk/products/smart-watch-x2-i1234567.html</span><img src="logo.png" alt=""><span class="bell">2</span></div>
+  <div class="store"><div class="card shop"><div class="photo">product image</div><div><h1 style="font-size:22px">Smart Watch X2 - Bluetooth calling</h1>
+      <p style="font-size:28px;font-weight:700;margin-top:8px" id="price">Rs 5,999</p><p class="muted"><s id="was">Rs 9,999</s> &nbsp;<span id="off">-40%</span></p>
+      <div class="card" id="badge" style="margin:14px 0;border-width:2px;padding:12px 14px"></div><button class="btn alt">Add to cart</button>
+      <p class="muted" style="margin:22px 0 6px">See the other badge states:</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn alt sm" data-v="0">Inflated</button><button class="btn alt sm" data-v="1">Genuine</button><button class="btn alt sm" data-v="2">Permanent sale</button><button class="btn alt sm" data-v="3">Not enough data</button></div></div></div>
+    <div class="card popup"><header><img src="logo.png" alt="">Price Pulse</header><div><p class="muted">Logged in as maryam@mail.pk</p><p class="pill" id="pv" style="width:100%;padding:12px;margin:12px 0;border-radius:8px"></p><p id="pt"></p>
+      <label>Alert at (Rs)</label><div class="row"><input value="5000"><a class="btn" href="#s2">Watch</a></div><p style="margin-top:14px"><a href="#s2">Open dashboard</a></p></div></div></div>
+</section>
+
+<section class="screen" id="s5">
+  <div class="nav"><b><img src="logo.png" alt="">Price Pulse</b><a class="on" href="#s5">Flagged prices</a><a href="#s5">Stores</a><a href="#s5">Summary</a><span class="who">Admin</span></div>
+  <div class="card wide"><h2>Flagged price observations (<span id="fc">3</span>)</h2><table><thead><tr><th>Product</th><th>Submitted by</th><th>Price</th><th>Last known</th><th>Action</th></tr></thead><tbody id="flags"></tbody></table></div>
+  <div class="card wide" style="margin-top:18px"><div class="row between"><h2 style="margin:0">Supported stores</h2><button class="btn">+ Add store</button></div><table style="margin-top:10px"><tbody id="stores"></tbody></table></div>
+</section>
+
+<script>
+const $=(s)=>document.querySelector(s), all=(s)=>[...document.querySelectorAll(s)];
+function show(){const id=/^#s[1-5]$/.test(location.hash)?location.hash.slice(1):'s1';all('.screen').forEach(x=>x.classList.toggle('on',x.id===id));all('.screens a').forEach(a=>a.classList.toggle('on',a.hash==='#'+id));scrollTo(0,0)}
+addEventListener('hashchange',show);show();
+all('[data-tab]').forEach(b=>b.onclick=()=>{all('[data-tab]').forEach(x=>x.classList.toggle('on',x===b));const up=b.dataset.tab==='signup';$('#name-row').hidden=!up;$('#go').textContent=up?'SIGN UP':'LOG IN'});
+$('#show').onchange=e=>$('#pw').type=e.target.checked?'text':'password';
+$('#go').onclick=()=>{const ok=/^(?=.*\d).{8,}$/.test($('#pw').value);$('#err').hidden=ok;if(ok)location.hash='#s2'};
+const items=[['Wireless Earbuds Pro','Rs 3,499','Rs 3,000','good','Genuine Deal'],['Smart Watch X2','Rs 5,999','Rs 5,000','bad','Inflated Discount'],['Air Fryer 5L','Rs 11,250','Rs 9,500','warn','Permanent Sale'],['Backpack 30L','Rs 2,100','Rs 1,800','grey','Not enough data']];
+function draw(){$('#n').textContent=items.length;$('#items').replaceChildren(...items.map((i,k)=>{const d=document.createElement('div');d.className='card item';d.innerHTML='<span class="pic"></span><div><b></b><p class="muted">Store: Daraz</p></div><div>Now<br><b></b></div><div>Target<br><b></b></div><span class="pill"></span><span><a href="#s3">view</a> &nbsp;<a href="#s2" aria-label="remove">x</a></span>';
+  d.children[0].textContent=i[0][0];const b=d.querySelectorAll('b');b[0].textContent=i[0];b[1].textContent=i[1];b[2].textContent=i[2];d.children[4].classList.add(i[3]);d.children[4].textContent=i[4];d.querySelector('[aria-label]').onclick=()=>{items.splice(k,1);draw()};return d}))}
+draw();$('#add').onclick=()=>$('#linkbox').hidden=!$('#linkbox').hidden;$('#watch').onclick=()=>{if($('#link').value){items.push(['New product','Rs 1,500','Rs 1,425','grey','Not enough data']);$('#linkbox').hidden=true;draw()}};
+const L={30:'M50 150 130 153 210 149 290 154 370 150 450 150 530 154 620 150',90:'M50 226 150 224 230 227 310 218 350 152 430 150 530 154 620 150'};
+function days(d){$('#line').setAttribute('d',L[d]);$('#from').textContent=d+' days ago';all('#days button').forEach(b=>b.classList.toggle('on',b.dataset.d===String(d)))}
+days(90);all('#days button').forEach(b=>b.onclick=()=>days(b.dataset.d));
+$('#save').onclick=()=>$('#saved').textContent='Saved. You are told once when the price is Rs '+$('#target').value+' or less.';
+const V=[['bad','Inflated Discount','Claimed 40% off, real discount about 4%.'],['good','Genuine Deal','Claimed 17% off, real discount about 17%.'],['warn','Permanent Sale','On sale in 9 of 10 checks over 30 days.'],['grey','Not enough data yet','Tracking started. A verdict needs 3 checks over 7 days.']];
+function verdict(k){const v=V[k];$('#badge').className='card '+v[0];$('#badge').innerHTML='<b></b><p></p>';$('#badge b').textContent='PRICE PULSE: '+v[1];$('#badge p').textContent=v[2];$('#pv').className='pill '+v[0];$('#pv').textContent=v[1];$('#pt').textContent=v[2]}
+verdict(0);all('[data-v]').forEach(b=>b.onclick=()=>verdict(b.dataset.v));
+const flags=[['Smart Watch X2','zahra@mail','Rs 599','Rs 5,999'],['Air Fryer 5L','user27@mail','Rs 95,000','Rs 11,250'],['Backpack 30L','user41@mail','Rs 210','Rs 2,100']];
+function drawFlags(){$('#fc').textContent=flags.length;$('#flags').replaceChildren(...flags.map((f,k)=>{const r=document.createElement('tr');f.forEach(t=>{const c=document.createElement('td');c.textContent=t;r.append(c)});const c=document.createElement('td');for(const [t,s] of [['Approve','teal'],['Reject','no']]){const b=document.createElement('button');b.className='btn sm '+s;b.textContent=t;b.style.marginRight='8px';b.onclick=()=>{flags.splice(k,1);drawFlags()};c.append(b)}r.append(c);return r}))}
+drawFlags();const stores=[['Daraz','daraz.pk','PKR',true],['Example store','example.pk','PKR',false]];
+function drawStores(){$('#stores').replaceChildren(...stores.map(s=>{const r=document.createElement('tr');[s[0],s[1],s[2],s[3]?'Enabled':'Disabled'].forEach(t=>{const c=document.createElement('td');c.textContent=t;r.append(c)});const c=document.createElement('td');const b=document.createElement('button');b.className='btn alt sm';b.textContent=s[3]?'Disable':'Enable';b.onclick=()=>{s[3]=!s[3];drawStores()};c.append(b);r.append(c);return r}))}
+drawStores();
+</script>
+</body>
+</html>
