@@ -18,6 +18,7 @@ Instructor: Engr. Saad Mazhar Khan
 - Dashboard **Compare** view: search every tracked product (or paste a page address), filter by verdict (Genuine Deals, Inflated Discounts, Permanent Sales, Early Tracking) and store, sort by lowest price, and open "Compare stores" with the **Best price** marked.
 - **E-mail alerts** from `pricepulse.pk@gmail.com`: when a watched product reaches its target, or its price history settles the verdict (Genuine Deal or Inflated Discount, or a later change between them), the shopper also gets an e-mail with the prices, the 30-day lowest and highest, the verdict and links back to the dashboard. Each outcome is e-mailed once. Without the mail password the server writes each e-mail to its log instead (`[Email Alert -> user from pricepulse.pk@gmail.com]`). Locally, put `pricepulse.mail.password=<app password>` in the git-ignored `server/src/main/resources/application-local.properties`. Note: Render's free plan blocks outgoing SMTP (ports 25, 465, 587), so e-mail from an online server needs a paid Render instance.
 - **Admin portal**: KPI cards (shoppers, active extension users, tracked products, price observations, flagged prices, supported stores), an **Extension users** table (masked address, last extension activity, prices sent, products watched, status), flagged-price moderation, store management and the summary per store.
+- **+ Add by link**: paste a product page's address on the dashboard; the server reads the page and adds it to the watchlist, without the extension.
 - Exports the watchlist and a product's price history as CSV, and copies or shares a short "deal card" with the verdict.
 
 ## Technology
@@ -104,8 +105,9 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 | Dashboard **Compare** (or type in the "Is that discount real?" box) | Products with price and verdict; chips filter by verdict, store list, sort by lowest price; **Compare stores** shows the same product at other stores with **Best price** |
 | Product page | Chart with 30/90 days, lowest (green) and highest (red) points, the claimed "was" price dashed; confidence badge with its reasons; **Share deal card**; **CSV**; other stores with the best price |
 | With `MAIL_PASSWORD` set: a watched product reaches the target, or gets its first real verdict | The alert appears on the dashboard and the same alert arrives by e-mail at the account's address (product, store, prices, 30-day lowest/highest, verdict, links); the same verdict is never e-mailed twice |
+| Dashboard **Watchlist > + Add by link** with a product page's address | "Added" with the product's card; a page without readable product data gives a clear message |
 | http://localhost:8080/api/health | `{"status":"UP","database":"UP","version":"1.0.0",...}` (503 when the database is down) |
-| Log in on http://localhost:8080/ with the ADMIN_EMAIL / ADMIN_PASSWORD account | Admin panel: flagged prices (approve/reject), stores (add, enable, disable), summary |
+| Log in on http://localhost:8080/ with the ADMIN_EMAIL / ADMIN_PASSWORD account | Admin panel: **Check prices now**, flagged prices (approve/reject), stores (add, enable, disable, **Find products**), summary. The admin and a shopper can be logged in at the same time in one browser |
 | Stop the server, open the popup | "Price Pulse is offline"; store pages keep working |
 | Tests: `mvn test` in `server/` | All tests pass |
 
@@ -136,7 +138,7 @@ Settings (`application.properties`, all `pricepulse.tracker.*`): `enabled`, `int
 `archive-lookback-days` (60). `allowed-local-hosts=localhost:8080` lets the tracker read the Sample Store on this
 computer; **leave it empty on a public server**.
 
-Admin buttons (send the admin's token as `Authorization: Bearer <token>`):
+The first and third of these are also buttons in the admin panel (**Check prices now**, **Find products**). By request, send the admin's token as `Authorization: Bearer <token>`:
 
 | Request | What it does |
 |---------|--------------|
@@ -218,7 +220,8 @@ Free hosts put the server to sleep after some minutes without visits; the first 
 and the 6-hourly tracker only runs while the server is awake.
 
 ## Documents
-- Proposal, requirements, design and wireframes: `docs/` (PDF files)
+- Proposal, requirements, design and wireframes: `docs/` (PDF files). `PricePulse SRS v2.pdf` and `PricePulse SDS v2.pdf` describe the final version and list every change with its reason
+- High-fidelity prototype: open `docs/prototype/index.html` in a browser (five clickable screens)
 - Test table: `docs/test-table.md` - refactoring before and after: `docs/refactoring-before.md`, `docs/refactoring.md`
 - REST API: `docs/api.md`
 - Weekly progress: `PROGRESS_LOG.md`
@@ -231,7 +234,9 @@ Taken on the Sample Store test pages (SAMPLE DATA) with a local test database.
 | ![Genuine Deal badge](docs/screenshots/badge-genuine.png) Genuine Deal | ![Inflated Discount badge](docs/screenshots/badge-inflated.png) Inflated Discount |
 | ![Permanent Sale badge](docs/screenshots/badge-perpetual.png) Permanent Sale | ![Early Tracking badge](docs/screenshots/badge-early.png) Early Tracking on a new product |
 | ![Popup](docs/screenshots/popup.png) Popup: verdict, last 30 days, other stores, Watch | ![Popup offline](docs/screenshots/popup-offline.png) Popup when the server is stopped (FR-42) |
-| ![Dashboard](docs/screenshots/dashboard.png) Dashboard: quick check, summary tiles and watchlist cards | ![Dashboard alerts](docs/screenshots/dashboard-alerts.png) Dashboard: alerts feed |
-| ![Watchlist card on a phone](docs/screenshots/dashboard-phone-card.png) A watchlist card on a phone | ![Product page](docs/screenshots/product.png) Product page: chart with lowest/highest, verdict with confidence, best price |
+| ![Dashboard](docs/screenshots/dashboard.png) Dashboard: watchlist cards | ![Dashboard alerts](docs/screenshots/dashboard-alerts.png) Dashboard: alerts feed |
+| ![Watchlist card on a phone](docs/screenshots/dashboard-phone-card.png) Dashboard on a phone | ![Product page](docs/screenshots/product.png) Product page: chart with lowest/highest, verdict with confidence, best price |
 | ![Popup watchlist summary](docs/screenshots/popup-watchlist.png) Popup: watchlist summary | ![Popup alerts](docs/screenshots/popup-alerts.png) Popup: alerts |
-| ![Admin panel](docs/screenshots/admin.png) Admin: flagged prices, stores, summary | ![Compare tab](docs/screenshots/dashboard-compare.png) Dashboard: Compare tab with filters |
+| ![Admin panel](docs/screenshots/admin.png) Admin: key figures and extension users | ![Compare tab](docs/screenshots/dashboard-compare.png) Dashboard: Compare tab with filters |
+| ![Home](docs/screenshots/dashboard-home.png) Dashboard: Home | ![Stores](docs/screenshots/admin-stores.png) Admin: stores, with Find products |
+| ![Badge on a real shop](docs/screenshots/badge-outfitters.png) Badge on a real shop (Outfitters) | |
