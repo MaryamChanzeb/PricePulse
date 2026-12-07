@@ -27,49 +27,89 @@ const PP = (function () {
 
   // ---------- login session (token in this browser only) ----------
 
-  function session() {
+  // One browser can hold a shopper login and an admin login side by side, each under its own keys. Before, both used
+  // the same keys: when the extension opened the shopper dashboard, its login replaced the admin's, and the admin page
+  // that was still open got "Access denied for your role" (bug B13).
+  const ADMIN_PREFIX = 'pricepulse.admin.';
+  const onAdminPage = /\/admin\.html$/.test(window.location.pathname);
+
+  function keysFor(role) {
+    return role === 'ADMIN'
+      ? { token: ADMIN_PREFIX + 'token', user: ADMIN_PREFIX + 'user' }
+      : { token: TOKEN_KEY, user: USER_KEY };
+  }
+
+  function pageRole() {
+    return onAdminPage ? 'ADMIN' : 'SHOPPER';
+  }
+
+  function readSession(role) {
+    const keys = keysFor(role);
     try {
-      return {
-        token: localStorage.getItem(TOKEN_KEY),
-        user: JSON.parse(localStorage.getItem(USER_KEY) || 'null')
-      };
+      const user = JSON.parse(localStorage.getItem(keys.user) || 'null');
+      const token = localStorage.getItem(keys.token);
+      if (token && user && user.role === role) {
+        return { token: token, user: user };
+      }
     } catch (broken) {
-      return { token: null, user: null };
+      // unreadable: the same as not logged in
     }
+    return { token: null, user: null };
+  }
+
+  // The login this page uses: the admin's on admin.html, the shopper's everywhere else. role (optional) asks for one.
+  function session(role) {
+    return readSession(role || pageRole());
   }
 
   function saveSession(auth) {
-    localStorage.setItem(TOKEN_KEY, auth.token);
-    localStorage.setItem(USER_KEY, JSON.stringify({
+    const keys = keysFor(auth.role);
+    localStorage.setItem(keys.token, auth.token);
+    localStorage.setItem(keys.user, JSON.stringify({
       name: auth.name, email: auth.email, role: auth.role, dashboardPath: auth.dashboardPath
     }));
   }
 
   function clearSession() {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    const keys = keysFor(pageRole());
+    localStorage.removeItem(keys.token);
+    localStorage.removeItem(keys.user);
   }
+
+  // An admin who logged in before the keys were split stays logged in: move that login to the admin keys.
+  (function moveOldAdminLogin() {
+    const old = { token: localStorage.getItem(TOKEN_KEY), user: localStorage.getItem(USER_KEY) };
+    try {
+      if (old.token && old.user && JSON.parse(old.user).role === 'ADMIN') {
+        localStorage.setItem(ADMIN_PREFIX + 'token', old.token);
+        localStorage.setItem(ADMIN_PREFIX + 'user', old.user);
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+      }
+    } catch (broken) {
+      // unreadable: ignored, the user logs in again
+    }
+  })();
 
   function logout() {
     clearSession();
-    window.location.href = 'login.html';
+    window.location.href = onAdminPage ? 'login.html?next=admin.html' : 'login.html';
   }
 
-  // Sends the user to the login page if there is no token. role: 'SHOPPER' or 'ADMIN' (optional).
   // The login page, told which page to come back to (for example dashboard.html#alerts).
   function loginAddress() {
     const page = window.location.pathname.split('/').pop() + window.location.search + window.location.hash;
+    if (onAdminPage) {
+      return 'login.html?next=admin.html';
+    }
     return /^(dashboard|product)\.html/.test(page) ? 'login.html?next=' + encodeURIComponent(page) : 'login.html';
   }
 
+  // Sends the user to the login page if this browser has no login for the role ('SHOPPER' or 'ADMIN').
   function requireLogin(role) {
-    const current = session();
-    if (!current.token || !current.user) {
+    const current = session(role);
+    if (!current.token) {
       window.location.replace(loginAddress());
-      return null;
-    }
-    if (role && current.user.role !== role) {
-      window.location.replace(current.user.dashboardPath || 'login.html');
       return null;
     }
     return current;
@@ -110,7 +150,7 @@ const PP = (function () {
     if (!response.ok) {
       if (response.status === 401 && settings.auth !== false) {
         clearSession(); // token expired (24 hours) or invalid
-        window.location.href = 'login.html?expired=1';
+        window.location.href = 'login.html?expired=1' + (onAdminPage ? '&next=admin.html' : '');
       }
       throw new ApiError(response.status, (data && data.message) || ('Request failed (' + response.status + ')'));
     }

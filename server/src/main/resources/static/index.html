@@ -12,7 +12,7 @@
   <script>
     // Logged in? Go to this user's dashboard (User.getDashboardPath() from the server). Otherwise to login.
     (function () {
-      var current = PP.session();
+      var current = PP.session('SHOPPER').token ? PP.session('SHOPPER') : PP.session('ADMIN');
       window.location.replace(current.token && current.user ? (current.user.dashboardPath || 'dashboard.html') : 'login.html');
     })();
   </script>

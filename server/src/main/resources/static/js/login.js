@@ -10,6 +10,7 @@
   // Where to go after login, e.g. "dashboard.html#alerts". Only pages of this site, never another address.
   const SAFE_NEXT = /^(dashboard|product)\.html(\?id=\d+)?(#[a-z]+)?$/;
   const next = SAFE_NEXT.test(params.get('next') || '') ? params.get('next') : null;
+  const forAdmin = params.get('next') === 'admin.html'; // sent here by the admin page: only an admin login counts
 
   function destination(user) {
     if (next && user && user.role === 'SHOPPER') {
@@ -37,10 +38,15 @@
     }, 200);
   } else {
     // Already logged in: go straight to this user's dashboard (or the page that was asked for).
-    const current = PP.session();
-    if (current.token && current.user) {
+    const shopper = PP.session('SHOPPER');
+    const admin = PP.session('ADMIN');
+    const current = forAdmin || (!shopper.token && !next) ? admin : shopper;
+    if (current.token) {
       window.location.replace(destination(current.user));
       return;
+    }
+    if (forAdmin) {
+      PP.showAlert(message, 'Log in with an admin account to open the admin portal.', 'info');
     }
   }
   if (params.has('expired')) {
