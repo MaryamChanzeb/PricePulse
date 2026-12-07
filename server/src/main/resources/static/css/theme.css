@@ -901,3 +901,6 @@ body { background-color: #F2F8F7; }
   .pp-feature:hover .pp-feature-mark, .pp-steps li.pp-card:hover .pp-step-no { transform: none; }
 }
 .pp-feature > h3, .pp-feature > p, .pp-kpi > div { position: relative; z-index: 1; }
+
+/* Admin: the shop that was already in the list (shown after trying to add it again) */
+.pp-store-row.pp-store-found { outline: 2px solid #D97706; outline-offset: 2px; background: #FFFBEB; }

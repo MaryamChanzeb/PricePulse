@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  // A shopper who opens this page is sent to the shopper dashboard; the server also answers 403 (FR-06).
+  // Only an admin login opens this page; a shopper is asked for one, and the server also answers 403 (FR-06).
   const current = PP.requireLogin('ADMIN');
   if (!current) {
     return;
@@ -307,6 +307,7 @@
     const list = document.getElementById('store-list');
     list.replaceChildren(...stores.map((store) => {
       const item = PP.el('li', 'pp-store-row' + (store.supported ? '' : ' pp-store-off'));
+      item.dataset.domain = store.domain;
       const mark = PP.el('span', 'pp-avatar pp-avatar-store', (store.name || '?').trim().charAt(0).toUpperCase());
       const names = PP.el('div', 'min-w-0 flex-grow-1');
       names.append(PP.el('div', 'fw-semibold', store.name),
@@ -329,9 +330,66 @@
           PP.toast(error.message, 'danger', 'Not saved');
         }
       });
-      item.append(mark, names, state, toggle);
+      item.append(mark, names, state);
+      if (store.supported) {
+        item.append(findProductsButton(store));
+      }
+      item.append(toggle);
       return item;
     }));
+  }
+
+  // Reads up to 20 more products of one shop now (normally done when the shop is first seen).
+  function findProductsButton(store) {
+    const button = PP.el('button', 'btn btn-sm btn-glass', 'Find products');
+    button.type = 'button';
+    button.setAttribute('aria-label', 'Find products of ' + store.name);
+    button.addEventListener('click', async () => {
+      PP.busy(button, true);
+      try {
+        const result = await PP.api('/admin/stores/' + encodeURIComponent(store.id) + '/discover', { method: 'POST' });
+        const saved = result.productsRecorded;
+        PP.toast(saved > 0 ? saved + ' product price(s) saved from ' + result.pagesRead + ' page(s).'
+          : (result.message || 'No readable product pages were found.'), saved > 0 ? 'success' : 'info', store.name);
+        await Promise.all([loadStores(), loadSummary(), loadOverview()]);
+      } catch (error) {
+        PP.busy(button, false);
+        PP.toast(error.message, 'danger', 'Not finished');
+      }
+    });
+    return button;
+  }
+
+  // Runs the automatic price tracker now instead of waiting for the next 6-hour run.
+  document.getElementById('btn-track').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    PP.busy(button, true);
+    try {
+      const run = await PP.api('/admin/tracker/run', { method: 'POST' });
+      if (run.started) {
+        PP.toast(run.pagesChecked + ' page(s) read: ' + run.pricesRecorded + ' new price(s), ' + run.unchanged + ' unchanged, ' +
+          run.pricesFlagged + ' held for review, ' + (run.notReadable + run.failed) + ' not readable.', 'success', 'Price check finished');
+        await Promise.all([loadFlagged(), loadStores(), loadSummary(), loadOverview()]);
+      } else {
+        PP.toast('A price check is already running. Try again in a few minutes.', 'info', 'Price check');
+      }
+    } catch (error) {
+      PP.toast(error.message, 'danger', 'Not finished');
+    }
+    PP.busy(button, false);
+  });
+
+  // The shop the admin tried to add twice: bring its row into view and mark it for a moment.
+  function showExistingStore(input) {
+    const domain = input.toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+    const row = [...document.querySelectorAll('#store-list [data-domain]')].find((item) => item.dataset.domain === domain);
+    if (!row) {
+      return false;
+    }
+    row.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+    row.classList.add('pp-store-found');
+    setTimeout(() => row.classList.remove('pp-store-found'), 4000);
+    return true;
   }
 
   document.getElementById('form-store').addEventListener('submit', async (event) => {
@@ -353,7 +411,11 @@
       document.getElementById('store-currency').value = 'PKR';
       await Promise.all([loadStores(), loadSummary(), loadOverview()]);
     } catch (error) {
-      PP.toast(error.message, 'danger', 'Not added'); // e.g. "A store with this domain already exists"
+      if (error.status === 409 && showExistingStore(domain)) {
+        PP.toast('This shop is already in the list below. Shops are also added when a shopper first uses them.', 'info', 'Already supported');
+      } else {
+        PP.toast(error.message, 'danger', 'Not added');
+      }
     }
     PP.busy(button, false);
   });

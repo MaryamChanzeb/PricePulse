@@ -43,7 +43,10 @@
         <h1 class="mt-2">Operations dashboard</h1>
         <p class="pp-muted mb-0">Shoppers, extension activity, prices waiting for review and the stores Price Pulse accepts.</p>
       </div>
-      <button type="button" class="btn btn-glass" id="btn-refresh">Refresh</button>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-pp" id="btn-track" title="Reads the pages of watched and recently seen products again now (normally every 6 hours)">Check prices now</button>
+        <button type="button" class="btn btn-glass" id="btn-refresh">Refresh</button>
+      </div>
     </div>
 
     <!-- KPI cards -->
@@ -119,7 +122,7 @@
         <span class="pp-kicker">Stores</span>
         <h2 id="stores-title">Supported stores</h2>
         <p class="pp-muted mb-0">A shop is also added automatically the first time a shopper uses Price Pulse on it.
-          Disable a store to stop Price Pulse accepting its prices.</p>
+          Find products reads up to 20 of a shop's public product pages. Disable a store to stop Price Pulse accepting its prices.</p>
       </div>
       <form id="form-store" class="pp-store-form mb-3" novalidate>
         <div class="row g-2 align-items-end">
