@@ -5,6 +5,8 @@
 //    If a value is missing, show "Could not read this page" instead of sending a guess.
 // 3. Ask background.js to send the observation (only background.js talks to the server).
 // 4. Draw the verdict badge next to the price (FR-22), inside a Shadow DOM so the store's CSS cannot change it.
+//    A product seen before in this browser shows its history at once, before the server answers.
+// 5. On every page of the shop (grids too), cards.js records the product cards and puts a small badge on each.
 // Every step is wrapped so that a failure only hides the badge and never breaks the store page (SDS 8).
 
 (function () {
@@ -23,17 +25,18 @@
   const URL_CHECK_MS = 1000;        // some stores change product without reloading the page
 
   // Verdict -> colour and words (SDS 9). The word is always shown with the colour.
+  // pill: the status label colours; accent: the thin bar on the left of the card.
   const BADGE_STYLES = {
-    GENUINE:                { label: 'Genuine Deal',         background: '#DCFCE7', text: '#166534', border: '#16A34A' },
-    INFLATED_ORIGINAL:      { label: 'Inflated Discount',    background: '#FEE2E2', text: '#991B1B', border: '#DC2626' },
-    PRICE_HIKE_BEFORE_SALE: { label: 'Inflated Discount',    background: '#FEE2E2', text: '#991B1B', border: '#DC2626' },
-    PERPETUAL_SALE:         { label: 'Permanent Sale',       background: '#FEF3C7', text: '#92400E', border: '#F59E0B' },
-    NOT_ENOUGH_DATA:        { label: 'Tracking started - not enough history yet', background: '#E5E7EB', text: '#374151', border: '#9CA3AF' },
+    GENUINE:                { label: 'Genuine Deal',      pill: '#DCFCE7', pillText: '#166534', accent: '#16A34A' },
+    INFLATED_ORIGINAL:      { label: 'Inflated Discount', pill: '#FEE2E2', pillText: '#991B1B', accent: '#DC2626' },
+    PRICE_HIKE_BEFORE_SALE: { label: 'Inflated Discount', pill: '#FEE2E2', pillText: '#991B1B', accent: '#DC2626' },
+    PERPETUAL_SALE:         { label: 'Permanent Sale',    pill: '#FEF3C7', pillText: '#92400E', accent: '#F59E0B' },
+    NOT_ENOUGH_DATA:        { label: 'Tracking',          pill: '#CCFBF1', pillText: '#115E59', accent: '#0F766E' },
     // Cold start (fewer than 3 checks or 7 days): an early, LOW-confidence look at the discount
-    EARLY_SUSPICIOUS:       { label: 'Early Tracking',       background: '#FFEDD5', text: '#9A3412', border: '#EA580C' },
-    EARLY_FAIR:             { label: 'Early Tracking',       background: '#ECFDF5', text: '#065F46', border: '#10B981' },
-    EARLY_NEUTRAL:          { label: 'Early Tracking',       background: '#F3F4F6', text: '#374151', border: '#9CA3AF' },
-    INFO:                  { label: '',                     background: '#F0FDFA', text: '#115E59', border: '#0F766E' }
+    EARLY_SUSPICIOUS:       { label: 'Early Tracking',    pill: '#FFEDD5', pillText: '#9A3412', accent: '#EA580C' },
+    EARLY_FAIR:             { label: 'Early Tracking',    pill: '#CCFBF1', pillText: '#115E59', accent: '#0F766E' },
+    EARLY_NEUTRAL:          { label: 'Early Tracking',    pill: '#FEF3C7', pillText: '#92400E', accent: '#F59E0B' },
+    INFO:                   { label: '',                  pill: '#CCFBF1', pillText: '#115E59', accent: '#0F766E' }
   };
 
   const MAX_REINSERTS = 10;         // put the badge back if the shop redraws its price, but never fight the page
@@ -119,9 +122,12 @@
     badgeHost = null;
   }
 
-  // style: a key of BADGE_STYLES; heading and lines: plain text (set with textContent, never innerHTML).
+  // style: a key of BADGE_STYLES. pill: the short status label (or null). lines: short plain-text lines (set with
+  // textContent, never innerHTML); the first is the status line, the rest are smaller details. A line may be
+  // { text, hint }: hint becomes the tooltip, so the longer explanation is still there without filling the box.
   // action (optional): { label, run } - a button; run(button) is called on click.
-  function showBadge(adapter, styleKey, heading, lines, action) {
+  // history (optional): { url, productId, title, price, was, currency } - adds a "Price history" button.
+  function showBadge(adapter, styleKey, pill, lines, action, history) {
     removeBadge();
     const style = BADGE_STYLES[styleKey] || BADGE_STYLES.INFO;
 
@@ -133,36 +139,70 @@
     badgeHost.style.setProperty('display', 'block', 'important');
     const shadow = badgeHost.attachShadow({ mode: 'closed' });
 
+    const font = '"Segoe UI",system-ui,-apple-system,Arial,sans-serif';
     const css = document.createElement('style');
     css.textContent =
-      '.pp{all:initial;display:block;box-sizing:border-box;max-width:420px;margin:10px 0;padding:10px 12px;' +
-      'border-radius:8px;border:2px solid ' + style.border + ';background:' + style.background + ';color:' + style.text + ';' +
-      'font:14px/1.4 "Segoe UI",Arial,sans-serif;}' +
-      '.pp-head{display:block;font-weight:700;margin-bottom:4px;}' +
-      '.pp-line{display:block;margin-top:2px;}' +
-      '.pp-action{all:initial;display:inline-block;margin-top:8px;padding:6px 12px;border-radius:6px;cursor:pointer;' +
-      'background:#0F766E;color:#FFFFFF;font:600 13px/1.3 "Segoe UI",Arial,sans-serif;}' +
-      '.pp-action:focus-visible{outline:2px solid #134E4A;outline-offset:2px;}' +
-      '.pp-action:disabled{cursor:default;opacity:.85;}' +
-      '.pp-floating{position:fixed;top:16px;right:16px;z-index:2147483647;box-shadow:0 4px 16px rgba(0,0,0,.2);}';
+      '.pp{all:initial;display:block;box-sizing:border-box;max-width:400px;margin:10px 0;padding:10px 12px 11px 14px;' +
+      'border-radius:12px;border:1px solid rgba(15,118,110,.18);border-left:3px solid ' + style.accent + ';' +
+      'background:linear-gradient(135deg,rgba(240,253,250,.94),rgba(255,251,235,.94));' +
+      '-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);' +
+      'box-shadow:0 1px 2px rgba(19,78,74,.06),0 4px 14px rgba(19,78,74,.07);color:#134E4A;font:13px/1.45 ' + font + ';}' +
+      '.pp-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}' +
+      '.pp-brand{display:inline-flex;align-items:center;gap:5px;font:700 11px/1 ' + font + ';letter-spacing:.08em;color:#0F766E;}' +
+      '.pp-brand svg{width:14px;height:14px;flex:none;}' +
+      '.pp-pill{display:inline-block;padding:3px 8px;border-radius:999px;font:600 11.5px/1.3 ' + font + ';' +
+      'background:' + style.pill + ';color:' + style.pillText + ';}' +
+      '.pp-main{display:block;margin-top:6px;font:600 13.5px/1.4 ' + font + ';color:#134E4A;}' +
+      '.pp-sub{display:block;margin-top:2px;font:12.5px/1.4 ' + font + ';color:#4B6B68;}' +
+      '.pp-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;}' +
+      '.pp-action{all:initial;box-sizing:border-box;display:inline-flex;align-items:center;min-height:32px;padding:0 14px;' +
+      'border-radius:8px;cursor:pointer;background:#0F766E;color:#FFFFFF;font:600 13px/1.2 ' + font + ';' +
+      'box-shadow:0 1px 2px rgba(19,78,74,.18);transition:background-color .15s,box-shadow .15s,transform .05s;}' +
+      '.pp-action:hover{background:#115E59;box-shadow:0 2px 6px rgba(19,78,74,.25);}' +
+      '.pp-action:active{background:#134E4A;transform:translateY(1px);box-shadow:none;}' +
+      '.pp-action:focus-visible{outline:2px solid #F59E0B;outline-offset:2px;}' +
+      '.pp-action:disabled{cursor:default;background:#5E9E98;transform:none;box-shadow:none;}' +
+      '.pp-history{background:rgba(255,255,255,.85);color:#0F766E;box-shadow:inset 0 0 0 1px rgba(15,118,110,.45);}' +
+      '.pp-history:hover{background:#FFFFFF;color:#115E59;box-shadow:inset 0 0 0 1px #0F766E,0 2px 6px rgba(19,78,74,.12);}' +
+      '.pp-history:active{background:#F0FDFA;box-shadow:inset 0 0 0 1px #0F766E;}' +
+      '.pp-floating{position:fixed;top:16px;right:16px;z-index:2147483647;box-shadow:0 6px 20px rgba(19,78,74,.22);}';
     shadow.appendChild(css);
 
     const box = document.createElement('div');
     box.className = 'pp';
     box.setAttribute('role', 'status');
-    const head = document.createElement('span');
-    head.className = 'pp-head';
-    head.textContent = heading;
-    box.appendChild(head);
+    const top = document.createElement('div');
+    top.className = 'pp-top';
+    const brand = document.createElement('span');
+    brand.className = 'pp-brand';
+    brand.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" ' +
+      'stroke-linejoin="round" aria-hidden="true"><path d="M1 8h3l2-5 4 10 2-5h3"/></svg>'; // fixed markup, no page data
+    brand.appendChild(document.createTextNode('PRICE PULSE'));
+    top.appendChild(brand);
+    if (pill) {
+      const label = document.createElement('span');
+      label.className = 'pp-pill';
+      label.textContent = pill;
+      top.appendChild(label);
+    }
+    box.appendChild(top);
+    let first = true;
     for (const line of lines) {
-      if (!line) {
+      const text = line && typeof line === 'object' ? line.text : line;
+      if (!text) {
         continue;
       }
       const span = document.createElement('span');
-      span.className = 'pp-line';
-      span.textContent = line;
+      span.className = first ? 'pp-main' : 'pp-sub';
+      span.textContent = text;
+      if (line.hint) {
+        span.title = line.hint;
+      }
       box.appendChild(span);
+      first = false;
     }
+    const buttons = document.createElement('div');
+    buttons.className = 'pp-actions';
     if (action) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -173,7 +213,22 @@
         event.stopPropagation(); // the shop's own click handlers must not see this click
         action.run(button);
       });
-      box.appendChild(button);
+      buttons.appendChild(button);
+    }
+    if (history) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pp-action pp-history';
+      button.textContent = 'Price history';
+      button.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        PricePulseCards.openHistory(button, Object.assign({ onProductPage: true }, history));
+      });
+      buttons.appendChild(button);
+    }
+    if (buttons.firstChild) {
+      box.appendChild(buttons);
     }
     shadow.appendChild(box);
 
@@ -236,42 +291,59 @@
   }
 
   const EARLY_WORDS = {
-    LOOKS_SUSPICIOUS:    { style: 'EARLY_SUSPICIOUS', words: 'Discount looks suspicious' },
-    LOOKS_FAIR:          { style: 'EARLY_FAIR',       words: 'Discount looks fair so far' },
-    NO_DISCOUNT_CLAIMED: { style: 'EARLY_NEUTRAL',    words: 'No discount claimed on this page' }
+    LOOKS_SUSPICIOUS:    { style: 'EARLY_SUSPICIOUS', words: 'Discount looks suspicious · Low confidence' },
+    LOOKS_FAIR:          { style: 'EARLY_FAIR',       words: 'Discount looks fair so far · Low confidence' },
+    NO_DISCOUNT_CLAIMED: { style: 'EARLY_NEUTRAL',    words: 'No discount claimed · Tracking price' }
   };
 
   // Cold start: a new product gets progress, an early LOW-confidence check, other stores and a one-click watch.
   function showEarlyTracking(adapter, early, page) {
     const info = EARLY_WORDS[early.assessment] || EARLY_WORDS.NO_DISCOUNT_CLAIMED;
-    const lines = [info.words + ' (confidence: Low)', early.progress, early.reason];
+    const lines = [{ text: info.words, hint: [early.progress, early.reason].filter(Boolean).join(' - ') }];
     const other = early.cheapestElsewhere;
     if (other) {
       const cheaper = Number(other.latestPrice) < Number(page.price);
-      let text = (cheaper ? 'Cheaper at ' : 'Also at ') + other.storeName + ': ' + money(other.currency, other.latestPrice);
+      let text = (cheaper ? 'Cheaper at ' : 'Also at ') + other.storeName + ' · ' + money(other.currency, other.latestPrice);
       if (early.otherStoreCount > 1) {
-        text += ' (+' + (early.otherStoreCount - 1) + ' more store' + (early.otherStoreCount > 2 ? 's' : '') + ')';
+        text += ' (+' + (early.otherStoreCount - 1) + ')';
       }
       lines.push(text);
     }
-    const heading = 'PRICE PULSE: Early Tracking ' + early.checks + '/' + early.checksNeeded + ' checks';
-    showBadge(adapter, info.style, heading, lines, {
+    const pill = 'Early Tracking · ' + early.checks + '/' + early.checksNeeded;
+    showBadge(adapter, info.style, pill, lines, {
       label: 'Watch Price & Track',
       run: async (button) => {
         button.disabled = true;
         button.textContent = 'Adding...';
         const reply = await sendToBackground({ type: 'WATCH_TRACK', productId: page.productId, price: page.price });
         if (reply.ok) {
-          button.textContent = 'Watching - alert at ' + money('PKR', reply.data.targetPrice) + ' or when history is ready';
+          button.textContent = 'Watching · alert at ' + money('PKR', reply.data.targetPrice);
+          button.title = 'You also get an alert when the price history is ready.';
         } else {
           button.textContent = reply.message || 'Could not add to the watchlist';
           button.disabled = /already/i.test(reply.message || ''); // "Already in your watchlist": nothing to retry
         }
       }
-    });
+    }, historyOf(page));
   }
 
-  // page: { productId, price } of this page, for the one-click watch.
+  function historyOf(page) {
+    return { url: page.url, productId: page.productId, title: page.title, price: page.price, was: page.was,
+      currency: page.currency };
+  }
+
+  // A product seen before in this browser: show what is known at once, while the server is asked.
+  function showKnownHistory(adapter, summary, page, status) {
+    const since = new Date(summary.firstSeen).toLocaleDateString('en-PK', { day: 'numeric', month: 'short' });
+    const lines = [summary.count > 1
+      ? 'Low ' + money(summary.currency, summary.lowest) + ' · High ' + money(summary.currency, summary.highest)
+      : 'Last price ' + money(summary.currency, summary.lastPrice)];
+    lines.push({ text: status, hint: 'Seen ' + summary.visits + ' time' + (summary.visits === 1 ? '' : 's') +
+      ' on this computer since ' + since });
+    showBadge(adapter, 'INFO', 'Seen ' + summary.visits + '×', lines, null, historyOf(page));
+  }
+
+  // page: { productId, price, url, title, was, currency } of this page, for the one-click watch and the history.
   function showVerdict(adapter, verdict, page) {
     if (verdict.verdict === 'NOT_ENOUGH_DATA' && verdict.earlyTracking) {
       showEarlyTracking(adapter, verdict.earlyTracking, page);
@@ -282,11 +354,14 @@
     const claimed = percentText(verdict.claimedDiscountPct);
     let numbers = null;
     if (real !== null && claimed !== null) {
-      numbers = 'Claimed ' + claimed + ' off | Real discount about ' + real + ' (vs 30-day median)';
+      numbers = 'Claimed ' + claimed + ' off · Real ~' + real;
     } else if (real !== null) {
-      numbers = 'Real discount about ' + real + ' (vs 30-day median)';
+      numbers = 'Real discount ~' + real;
     }
-    showBadge(adapter, style, 'PRICE PULSE: ' + BADGE_STYLES[style].label, [numbers, verdict.reason]);
+    const lines = numbers
+      ? [{ text: numbers, hint: 'Real discount is measured against the 30-day median price. ' + (verdict.reason || '') }]
+      : [verdict.reason];
+    showBadge(adapter, style, BADGE_STYLES[style].label, lines, null, historyOf(page));
   }
 
   // A new product: the server looks for older prices in the Internet Archive in the background. Ask once more a
@@ -307,12 +382,17 @@
         const verdict = again.data.verdict;
         const checks = verdict.earlyTracking ? verdict.earlyTracking.checks : null;
         if (verdict.verdict !== 'NOT_ENOUGH_DATA' || (checks !== null && checks > 1)) {
-          showVerdict(adapter, verdict, { productId: again.data.productId, price: observation.price });
+          showVerdict(adapter, verdict, pageOf(observation, again.data.productId));
         }
       } catch (ignored) {
         // keep the first badge
       }
     }, RECHECK_AFTER_MS);
+  }
+
+  function pageOf(observation, productId) {
+    return { productId: productId, price: observation.price, url: observation.url, title: observation.title,
+      was: observation.claimedOriginalPrice, currency: observation.currency };
   }
 
   // ---------- main ----------
@@ -332,6 +412,7 @@
         removeBadge();
         return;
       }
+      PricePulseCards.start(AdapterClass, sendToBackground); // product cards on any page of the shop (once)
       // A store-specific adapter knows product pages from the address; GenericAdapter has to look at the page.
       const generic = AdapterClass === GenericAdapter;
       if (!generic && !new AdapterClass(document, window.location).isProductPage()) {
@@ -347,28 +428,56 @@
         if (generic) {
           removeBadge(); // most pages of a shop are not product pages: stay silent
         } else {
-          showBadge(adapter, 'INFO', 'PRICE PULSE', ['Could not read this page.']);
+          showBadge(adapter, 'INFO', null, ['Could not read this page']);
         }
         return;
       }
 
+      const known = await sendToBackground({ type: 'LOCAL_SUMMARY', url: reading.data.url });
+      if (known.ok && known.data && window.location.href === startUrl) {
+        showKnownHistory(adapter, known.data, pageOf(reading.data, known.data.productId), 'Checking price history…');
+      }
       const reply = await sendToBackground({ type: 'OBSERVE', observation: reading.data });
       if (reply.ok && reply.data && reply.data.verdict) {
-        showVerdict(adapter, reply.data.verdict, { productId: reply.data.productId, price: reading.data.price });
+        showVerdict(adapter, reply.data.verdict, pageOf(reading.data, reply.data.productId));
         if (reply.data.verdict.verdict === 'NOT_ENOUGH_DATA' && !reply.data.duplicate) {
           recheckLater(adapter, reading.data, startUrl);
         }
       } else if (reply.error === 'auth') {
-        showBadge(adapter, 'INFO', 'PRICE PULSE', ['Log in to Price Pulse (toolbar icon) to see if this discount is real.']); // FR-09
+        showBadge(adapter, 'INFO', 'Logged out', ['Log in (toolbar icon) to check this price']); // FR-09
       } else if (reply.error === 'invalid') {
-        showBadge(adapter, 'INFO', 'PRICE PULSE', [reply.message]);
+        showBadge(adapter, 'INFO', null, [reply.message]);
       } else {
-        removeBadge(); // offline: never disturb the page (FR-42); the popup shows "Price Pulse is offline"
+        if (known.ok && known.data) {
+          // offline, but this browser has its own history of the product: keep showing it (FR-42: no error on the page)
+          showKnownHistory(adapter, known.data, pageOf(reading.data, known.data.productId), 'Offline · from this computer only');
+        } else {
+          removeBadge(); // offline: never disturb the page (FR-42); the popup shows "Price Pulse is offline"
+        }
       }
     } catch (unexpected) {
       removeBadge();
     }
   }
+
+  // ---------- usage time (admin dashboard) ----------
+  // About once a minute, if this shop tab is in front and the shopper used the mouse, keys or scrolled in the last
+  // two minutes, the time is reported. Listeners are passive and only store a number, so scrolling stays smooth.
+  const USAGE_TICK_MS = 60000;
+  const USAGE_IDLE_MS = 120000;
+  let lastInput = Date.now();
+  let lastTick = Date.now();
+  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart']) {
+    window.addEventListener(type, () => { lastInput = Date.now(); }, { passive: true, capture: true });
+  }
+  setInterval(() => {
+    const now = Date.now();
+    const seconds = Math.round((now - lastTick) / 1000);
+    lastTick = now;
+    if (document.visibilityState === 'visible' && document.hasFocus() && now - lastInput <= USAGE_IDLE_MS) {
+      sendToBackground({ type: 'ACTIVE_TIME', seconds: Math.min(seconds, 120) });
+    }
+  }, USAGE_TICK_MS);
 
   checkPage();
   setInterval(checkPage, URL_CHECK_MS);

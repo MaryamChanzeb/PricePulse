@@ -8,6 +8,17 @@ class SampleStoreAdapter extends BaseAdapter {
     return loc.hostname === 'localhost' && loc.port === '8080' && loc.pathname.startsWith('/sample-store/');
   }
 
+  // Product pages are /sample-store/<sku>.html; index.html and shop.html are lists.
+  static isProductLink(url) {
+    const match = url.pathname.match(/^\/sample-store\/([\w-]+)\.html$/);
+    return match !== null && match[1] !== 'index' && match[1] !== 'shop';
+  }
+
+  static skuFromLink(url) {
+    const match = url.pathname.match(/^\/sample-store\/([\w-]+)\.html$/);
+    return match ? match[1] : null;
+  }
+
   productRoot() {
     return this.document.querySelector('[data-product-sku]');
   }

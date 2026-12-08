@@ -110,7 +110,7 @@ public class AutomaticObservationService {
         if (!product.getStore().isSupported()) {
             return Outcome.STORE_DISABLED;
         }
-        if (!product.getStoreSku().equals(read.sku())) {
+        if (!product.getStoreSku().equals(read.sku()) && !adoptedSku(product, read.sku())) {
             return Outcome.OTHER_PRODUCT; // the address now shows another product (moved or replaced): keep apart
         }
         Instant windowStart = now.minus(Duration.ofHours(rules.duplicateWindowHours()));
@@ -219,6 +219,13 @@ public class AutomaticObservationService {
     }
 
     // ---------- shared ----------
+
+    /** A product first seen on a product card gets the real SKU its page shows, if no other product has it. */
+    private boolean adoptedSku(Product product, String realSku) {
+        return product.hasPlaceholderSku() && realSku != null
+                && productRepository.findByStoreAndStoreSku(product.getStore(), realSku).isEmpty()
+                && product.adoptSku(realSku);
+    }
 
     /** Same steps as a shopper's accepted price in ObservationService.record(), without the shopper. */
     private Outcome save(Product product, ObservationSource source, PageProduct read, Instant observedAt) {

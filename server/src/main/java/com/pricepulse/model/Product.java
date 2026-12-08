@@ -17,6 +17,12 @@ import java.time.Instant;
 @Table(name = "products")
 public class Product {
 
+    /**
+     * A product seen only on a product card in a shop's grid has no store SKU yet: it gets "page:" + the page path
+     * (the same form StructuredDataPageReader uses). Its first product-page visit gives it the real SKU.
+     */
+    public static final String PLACEHOLDER_SKU_PREFIX = "page:";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -74,6 +80,23 @@ public class Product {
         if (newImageUrl != null && !newImageUrl.isBlank()) {
             this.imageUrl = newImageUrl.trim();
         }
+    }
+
+    public boolean hasPlaceholderSku() {
+        return storeSku.startsWith(PLACEHOLDER_SKU_PREFIX);
+    }
+
+    /**
+     * The product page showed the real SKU of a product first seen on a product card. Only a placeholder SKU is
+     * replaced, so a known product's identity never changes. The caller makes sure no other product has that SKU.
+     * @return true when the SKU was replaced
+     */
+    public boolean adoptSku(String realSku) {
+        if (!hasPlaceholderSku() || realSku == null || realSku.isBlank() || realSku.startsWith(PLACEHOLDER_SKU_PREFIX)) {
+            return false;
+        }
+        this.storeSku = realSku.trim();
+        return true;
     }
 
     /** The tracker tried this page (whether or not it could read a price), so it is not retried at once. */

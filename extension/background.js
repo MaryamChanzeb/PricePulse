@@ -4,7 +4,7 @@
 //   { ok: true,  data: ... }
 //   { ok: false, error: 'offline' | 'auth' | 'invalid', message: 'text for the user' }
 
-importScripts('config.js'); // defines API_ORIGIN, the server address
+importScripts('config.js', 'localStore.js'); // API_ORIGIN (the server address); PPLocal (this browser's history)
 const API_BASE = API_ORIGIN + '/api';
 const REQUEST_TIMEOUT_MS = 5000;
 const SESSION_KEY = 'session';
@@ -183,6 +183,8 @@ async function handleObserve(message, sender) {
   if (!observation || !observation.url || !observation.sku || !observation.price) {
     return failure('invalid', 'Could not read this page.');
   }
+  await saveLocally([{ url: observation.url, title: observation.title, imageUrl: observation.imageUrl,
+    currency: observation.currency, price: observation.price, was: observation.claimedOriginalPrice, source: 'page' }]);
   const reply = await apiRequest('/observations', {
     method: 'POST',
     auth: true,
@@ -202,7 +204,125 @@ async function handleObserve(message, sender) {
     await chrome.storage.session.set({ ['tab-' + sender.tab.id]: reply.data });
     refreshUnreadBadge(); // this price may have reached someone's target: check for new alerts now
   }
+  if (reply.ok && reply.data) {
+    await linkLocally(observation.url, reply.data.productId, reply.data.verdict && reply.data.verdict.verdict);
+  }
   return reply;
+}
+
+// ---------- passive tracking: this browser's history and the product cards of shop pages ----------
+
+// A failure of the local store must never stop the server request or the badge.
+async function saveLocally(entries) {
+  try {
+    return await PPLocal.record(entries);
+  } catch (localStoreFailed) {
+    console.warn('Price Pulse local store', localStoreFailed);
+    return [];
+  }
+}
+
+async function linkLocally(url, productId, verdict) {
+  try {
+    await PPLocal.link(url, { productId: productId, verdict: verdict });
+  } catch (localStoreFailed) {
+    // the history is still on the server
+  }
+}
+
+// content.js found product cards (a collection grid, search results, "you may also like") on a turned-on shop.
+// Every card is saved in this browser at once; when the shopper is logged in it is also sent to the server, so the
+// product gets a shared price history without anyone pressing Watch, on sale or not.
+const MAX_CARDS_PER_REQUEST = 40;
+
+async function handleRecordCards(message) {
+  const cards = Array.isArray(message.cards) ? message.cards.slice(0, MAX_CARDS_PER_REQUEST) : [];
+  if (!message.pageUrl || cards.length === 0) {
+    return failure('invalid', 'No product cards.');
+  }
+  await saveLocally(cards.map((card) => ({ url: card.url, title: card.title, imageUrl: card.imageUrl,
+    currency: card.currency, price: card.price, was: card.was, source: 'card' })));
+
+  const results = {};
+  const session = await readSession();
+  let sent = false;
+  if (session && session.token) {
+    const reply = await apiRequest('/observations/cards', {
+      method: 'POST', auth: true,
+      body: { pageUrl: message.pageUrl, cards: cards.map((card) => ({
+        url: card.url, sku: card.sku || null, title: card.title, imageUrl: card.imageUrl || null,
+        price: card.price, claimedOriginalPrice: card.was || null, currency: card.currency || null })) }
+    });
+    if (reply.ok && reply.data && Array.isArray(reply.data.results)) {
+      sent = true;
+      for (const result of reply.data.results) {
+        if (result.url && result.productId) {
+          await linkLocally(result.url, result.productId, result.verdict);
+        }
+      }
+    }
+  }
+  let local = {};
+  try {
+    local = await PPLocal.summaries(cards.map((card) => card.url));
+  } catch (localStoreFailed) {
+    local = {};
+  }
+  for (const card of cards) {
+    const summary = local[card.url];
+    results[card.url] = summary ? { productId: summary.productId, verdict: summary.verdict, count: summary.count,
+      lowest: summary.lowest, highest: summary.highest } : null;
+  }
+  return success({ sent: sent, loggedIn: !!(session && session.token), results: results });
+}
+
+// What this browser already knows about a product page, shown at once while the server is asked.
+async function handleLocalSummary(message) {
+  try {
+    const found = await PPLocal.history(message.url);
+    return success(found ? found.summary : null);
+  } catch (localStoreFailed) {
+    return success(null);
+  }
+}
+
+// The price history popover: this browser's own points, plus the shared history and verdict from the server.
+async function handleGetHistory(message) {
+  let local = null;
+  try {
+    local = await PPLocal.history(message.url);
+  } catch (localStoreFailed) {
+    local = null;
+  }
+  const productId = message.productId || (local && local.summary.productId);
+  let server = null;
+  if (productId) {
+    const id = encodeURIComponent(productId);
+    const [history, verdict] = await Promise.all([
+      apiRequest('/products/' + id + '/history?days=90', { auth: true }),
+      apiRequest('/products/' + id + '/verdict', { auth: true })
+    ]);
+    if (history.ok) {
+      server = { history: history.data, verdict: verdict.ok ? verdict.data : null };
+    }
+  }
+  return success({ local: local, productId: productId || null, server: server });
+}
+
+async function handleOpenProductHistory(message) {
+  const id = Number(message.productId);
+  if (!Number.isInteger(id) || id <= 0) {
+    return failure('invalid', 'This product has no shared history yet.');
+  }
+  return openDashboardPage('product.html?id=' + id);
+}
+
+async function handleLocalStats() {
+  try {
+    return success(await PPLocal.stats());
+  } catch (localStoreFailed) {
+    return success({ products: 0, points: 0 });
+  }
 }
 
 // ---------- popup data (M5) ----------
@@ -439,7 +559,11 @@ function waitForTabLoaded(tabId) {
 }
 
 async function openDashboard(section) {
-  const page = 'dashboard.html#' + (DASHBOARD_SECTIONS.includes(section) ? section : 'watchlist');
+  return openDashboardPage('dashboard.html#' + (DASHBOARD_SECTIONS.includes(section) ? section : 'watchlist'));
+}
+
+// page: 'dashboard.html#...' or 'product.html?id=N' (the pages login.html accepts as "next")
+async function openDashboardPage(page) {
   const session = await readSession();
   if (!session || !session.token) {
     await chrome.tabs.create({ url: API_ORIGIN + '/login.html?next=' + encodeURIComponent(page) });
@@ -484,7 +608,7 @@ const SITE_SCRIPT_ID = 'price-pulse-sites';
 const ALL_SHOPS = 'https://*/*';      // "Turn on for all shops": every web page; only product pages are ever sent
 const ALL_SHOPS_HTTP = 'http://*/*';  // the few shops without https
 const CONTENT_FILES = ['adapters/BaseAdapter.js', 'adapters/DarazAdapter.js', 'adapters/SampleStoreAdapter.js',
-  'adapters/GenericAdapter.js', 'content.js'];
+  'adapters/GenericAdapter.js', 'cards.js', 'content.js'];
 
 // "https://www.outfitters.com.pk/products/x" -> "https://www.outfitters.com.pk/*"
 function sitePattern(pageUrl) {
@@ -648,13 +772,33 @@ chrome.permissions.onAdded.addListener(async (added) => {
   await registerSiteScripts();
 });
 
+// Usage time for the admin dashboard: a shop tab reports about once a minute while the shopper really uses it.
+// Only for a logged-in shopper; nothing is kept when logged out or offline.
+async function handleActiveTime(message) {
+  const session = await readSession();
+  if (!session || !session.token) {
+    return success(null);
+  }
+  const seconds = Math.max(0, Math.min(120, Math.round(Number(message.seconds) || 0)));
+  if (seconds === 0) {
+    return success(null);
+  }
+  return apiRequest('/telemetry/heartbeat', { method: 'POST', auth: true, body: { activeSeconds: seconds } });
+}
+
 const HANDLERS = {
+  ACTIVE_TIME: handleActiveTime,
   PING: handlePing,
   GET_SESSION: handleGetSession,
   LOGIN: handleLogin,
   SIGNUP: handleSignup,
   LOGOUT: handleLogout,
   OBSERVE: handleObserve,
+  RECORD_CARDS: handleRecordCards,
+  LOCAL_SUMMARY: handleLocalSummary,
+  GET_HISTORY: handleGetHistory,
+  OPEN_PRODUCT_HISTORY: handleOpenProductHistory,
+  LOCAL_STATS: handleLocalStats,
   GET_PAGE_VERDICT: handleGetPageVerdict,
   GET_PRODUCT_INSIGHTS: handleGetProductInsights,
   WATCH: handleWatch,

@@ -75,9 +75,21 @@ public class ObservationService {
                             BigDecimal price, BigDecimal claimedOriginalPrice, boolean discountBadgeShown) {
     }
 
+    /**
+     * Where the price was read. PAGE: a product page. CARD: a product card in a shop's grid (passive tracking); the same
+     * checks apply, but no Internet Archive lookup is started and the answer carries the plain verdict, so a grid of
+     * 40 cards stays cheap.
+     */
+    public enum Origin { PAGE, CARD }
+
     /** The whole flow of SDS 4, Figure 6. Each step is one small method below. */
     @Transactional
     public ObservationResponse record(Long userId, ObservationRequest request) {
+        return record(userId, request, Origin.PAGE);
+    }
+
+    @Transactional
+    public ObservationResponse record(Long userId, ObservationRequest request, Origin origin) {
         User user = userRepository.findById(userId).orElseThrow(NotLoggedInException::new);
         ValidObservation input = validate(request);
         Store store = findSupportedStore(input.url(), request.currency());
@@ -89,7 +101,7 @@ public class ObservationService {
             return new ObservationResponse(recent.get().getId(), product.getId(), product.getTitle(),
                     recent.get().getStatus(), true,
                     "You already recorded this product in the last " + rules.duplicateWindowHours() + " hours",
-                    productService.withDetails(latestVerdict(product), product));
+                    details(latestVerdict(product), product, origin));
         }
 
         BigDecimal previousPrice = observationRepository
@@ -106,12 +118,12 @@ public class ObservationService {
         if (!saved.isAccepted()) {
             return new ObservationResponse(saved.getId(), product.getId(), product.getTitle(), saved.getStatus(), false,
                     "This price changed by more than " + rules.flagChangePercent() + "% and is held for review",
-                    productService.withDetails(latestVerdict(product), product));
+                    details(latestVerdict(product), product, origin));
         }
         // Only an accepted observation may update the product's title, link and image (bug B5):
         // a suspicious, flagged request must not be able to rename a product for everybody.
         product.refreshDetails(input.title(), input.url(), input.imageUrl());
-        if (!product.isArchiveChecked()
+        if (origin == Origin.PAGE && !product.isArchiveChecked()
                 && observationRepository.countByProductAndStatus(product, ObservationStatus.ACCEPTED) < rules.minObservations()) {
             // too little history: look for older prices in the Internet Archive, after this answer is saved
             events.publishEvent(new TrackerEvents.HistoryNeeded(product.getId()));
@@ -126,7 +138,11 @@ public class ObservationService {
             watchlistService.notifyVerdictChanged(product, previousVerdict, verdict.verdict()); // e.g. Genuine -> Inflated
         }
         return new ObservationResponse(saved.getId(), product.getId(), product.getTitle(), saved.getStatus(), false,
-                "Price recorded", productService.withDetails(verdict, product));
+                "Price recorded", details(verdict, product, origin));
+    }
+
+    private VerdictResponse details(VerdictResponse verdict, Product product, Origin origin) {
+        return origin == Origin.PAGE ? productService.withDetails(verdict, product) : verdict;
     }
 
     // ---------- validation (FR-07, FR-10) ----------
@@ -213,7 +229,37 @@ public class ObservationService {
         if (existing.isPresent()) {
             return existing.get();
         }
+        if (input.sku().startsWith(Product.PLACEHOLDER_SKU_PREFIX)) {
+            // a product card without a SKU: the product may already be known from its own page
+            Optional<Product> samePage = productRepository.findFirstByStoreAndUrlOrderByIdAsc(store, input.url());
+            if (samePage.isPresent()) {
+                return samePage.get();
+            }
+        } else {
+            // a product page with a real SKU: the product may have been created earlier from its card
+            Optional<Product> fromCard = productRepository.findByStoreAndStoreSku(store, placeholderSku(input.url()));
+            if (fromCard.isPresent() && fromCard.get().adoptSku(input.sku())) {
+                return fromCard.get();
+            }
+        }
         return productRepository.save(new Product(store, input.sku(), input.title(), input.url(), input.imageUrl()));
+    }
+
+    /** "https://shop.pk/products/blue-shirt/" -> "page:/products/blue-shirt" (as StructuredDataPageReader.sku) */
+    static String placeholderSku(String pageUrl) {
+        String path;
+        try {
+            path = URI.create(pageUrl.trim()).getPath();
+        } catch (IllegalArgumentException badAddress) {
+            throw new ValidationException("Invalid page address");
+        }
+        // Shopify links a card as /collections/<name>/products/<handle>; the product page itself is /products/<handle>
+        path = path == null ? "" : path.replaceAll("/+$", "").replaceFirst("^/collections/[^/]+(?=/products/)", "");
+        if (path.isEmpty()) {
+            throw new ValidationException("Invalid page address");
+        }
+        String sku = Product.PLACEHOLDER_SKU_PREFIX + path;
+        return sku.length() <= 100 ? sku : sku.substring(0, 100);
     }
 
     // ---------- duplicate and outlier rules (FR-12, FR-13) ----------

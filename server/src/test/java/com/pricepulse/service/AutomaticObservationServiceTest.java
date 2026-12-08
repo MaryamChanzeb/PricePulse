@@ -197,4 +197,17 @@ class AutomaticObservationServiceTest {
         assertThat(created.getValue().getStore()).isSameAs(shop);
         assertThat(created.getValue().getUrl()).isEqualTo("https://lamps.pk/products/floor-lamp");
     }
+
+    @Test
+    void aProductFirstSeenOnACardTakesTheRealSkuItsPageShows() {
+        Product fromCard = new Product(shop, "page:/products/desk-lamp", "Desk Lamp", "https://lamps.pk/products/desk-lamp", null);
+        ReflectionTestUtils.setField(fromCard, "id", 8L);
+        when(productRepository.findById(8L)).thenReturn(Optional.of(fromCard));
+        when(productRepository.findByStoreAndStoreSku(shop, "L-1")).thenReturn(Optional.of(lamp));
+        assertThat(service.recordTracked(8L, page("L-1", "1500"), now)).isEqualTo(Outcome.OTHER_PRODUCT); // SKU taken
+
+        when(productRepository.findByStoreAndStoreSku(shop, "L-2")).thenReturn(Optional.empty());
+        assertThat(service.recordTracked(8L, page("L-2", "1500"), now)).isEqualTo(Outcome.RECORDED);
+        assertThat(fromCard.getStoreSku()).isEqualTo("L-2");
+    }
 }

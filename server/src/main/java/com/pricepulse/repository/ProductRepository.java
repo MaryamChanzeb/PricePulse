@@ -18,6 +18,9 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     long countByStore(Store store);
 
+    /** A product card links to a product page: is a product with that page address known in this store? */
+    Optional<Product> findFirstByStoreAndUrlOrderByIdAsc(Store store, String url);
+
     /** Candidates for the cross-store comparison: products whose title contains a word (parameterised query). */
     List<Product> findTop100ByTitleContainingIgnoreCase(String word);
 

@@ -16,3 +16,15 @@ body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #212121; bac
 .cart-button { padding: 12px 28px; border: 0; border-radius: 4px; background: #F57224; color: #FFFFFF; font-size: 16px; }
 .product-list { max-width: 960px; margin: 20px auto; background: #FFFFFF; padding: 20px; }
 .product-list li { margin: 10px 0; }
+.grid-page { max-width: 1100px; margin: 20px auto; padding: 0 16px; }
+.grid-note { color: #4B5563; font-size: 14px; }
+.grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+.card { background: #FFFFFF; border-radius: 8px; padding: 12px; }
+.card-image { display: flex; height: 180px; background: #E5E7EB; border-radius: 6px; align-items: center; justify-content: center;
+  color: #6B7280; font-size: 14px; text-decoration: none; }
+.card-title { display: block; margin: 10px 0 6px; color: #212121; font-weight: 600; text-decoration: none; }
+.card-prices { font-size: 15px; }
+.card-price { color: #F57224; font-weight: 700; }
+.card-was { color: #9E9E9E; margin-right: 4px; }
+.card-prices.on-sale .price-regular { display: none; }
+

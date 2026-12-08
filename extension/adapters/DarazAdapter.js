@@ -23,6 +23,19 @@ class DarazAdapter extends BaseAdapter {
     return { item: match[1], sku: match[2] || null };
   }
 
+  static isProductLink(url) {
+    return url.pathname.startsWith('/products/') && DarazAdapter.idsFromPath(url.pathname) !== null;
+  }
+
+  // The same SKU as getSku() on the product page itself, so a card and its page are one product.
+  static skuFromLink(url) {
+    const ids = DarazAdapter.idsFromPath(url.pathname);
+    if (!ids) {
+      return null;
+    }
+    return ids.sku ? ids.item + '-' + ids.sku : ids.item;
+  }
+
   isProductPage() {
     return this.location.pathname.startsWith('/products/') && DarazAdapter.idsFromPath(this.location.pathname) !== null;
   }

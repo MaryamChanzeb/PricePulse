@@ -320,4 +320,63 @@ class ObservationServiceTest {
         verify(events).publishEvent(argThat((Object event) -> event instanceof TrackerEvents.StoreAdded added
                 && added.firstPageUrl().equals("https://lamps.pk/products/lamp")));
     }
+
+    // ---------- passive tracking from product cards ----------
+
+    private static final String CARD_URL = "https://www.daraz.pk/products/desk-fan";
+
+    private ObservationRequest card(String sku) {
+        return new ObservationRequest(CARD_URL, sku, "Desk Fan", null, "5490", null, false, "PKR");
+    }
+
+    @Test
+    void aCardWithoutSkuCreatesAPlaceholderProductWithoutArchiveLookupOrDetails() {
+        when(productRepository.findByStoreAndStoreSku(eq(daraz), any())).thenReturn(Optional.empty());
+        when(productRepository.findFirstByStoreAndUrlOrderByIdAsc(daraz, CARD_URL)).thenReturn(Optional.empty());
+        when(productRepository.save(any(Product.class))).thenAnswer(call -> call.getArgument(0));
+        when(observationRepository.countByProductAndStatus(any(), eq(ObservationStatus.ACCEPTED))).thenReturn(0L);
+
+        ObservationResponse saved = service.record(1L, card("page:/products/desk-fan"), ObservationService.Origin.CARD);
+
+        assertThat(saved.status()).isEqualTo(ObservationStatus.ACCEPTED);
+        ArgumentCaptor<Product> created = ArgumentCaptor.forClass(Product.class);
+        verify(productRepository).save(created.capture());
+        assertThat(created.getValue().getStoreSku()).isEqualTo("page:/products/desk-fan");
+        assertThat(created.getValue().hasPlaceholderSku()).isTrue();
+        verify(events, never()).publishEvent(any(Object.class)); // no Internet Archive lookup for 40 cards at once
+        verify(productService, never()).withDetails(any(), any());
+    }
+
+    @Test
+    void aCardOfAProductKnownFromItsOwnPageUsesThatProduct() {
+        Product fan = new Product(daraz, "FAN-9", "Desk Fan", CARD_URL, null);
+        when(productRepository.findByStoreAndStoreSku(daraz, "page:/products/desk-fan")).thenReturn(Optional.empty());
+        when(productRepository.findFirstByStoreAndUrlOrderByIdAsc(daraz, CARD_URL)).thenReturn(Optional.of(fan));
+
+        service.record(1L, card("page:/products/desk-fan"), ObservationService.Origin.CARD);
+
+        verify(productRepository, never()).save(any(Product.class));
+        verify(observationRepository).save(argThat((PriceObservation saved) -> saved.getProduct() == fan));
+        assertThat(fan.getStoreSku()).isEqualTo("FAN-9");
+    }
+
+    @Test
+    void theProductPageGivesAProductFirstSeenOnACardItsRealSku() {
+        Product fromCard = new Product(daraz, "page:/products/desk-fan", "Desk Fan", CARD_URL, null);
+        when(productRepository.findByStoreAndStoreSku(daraz, "FAN-9")).thenReturn(Optional.empty());
+        when(productRepository.findByStoreAndStoreSku(daraz, "page:/products/desk-fan")).thenReturn(Optional.of(fromCard));
+
+        service.record(1L, new ObservationRequest(CARD_URL, "FAN-9", "Desk Fan", null, "5490", null, false, "PKR"));
+
+        assertThat(fromCard.getStoreSku()).isEqualTo("FAN-9");
+        verify(productRepository, never()).save(any(Product.class)); // one product, not two
+    }
+
+    @Test
+    void placeholderSkuOfAPageAddress() {
+        assertThat(ObservationService.placeholderSku("https://shop.pk/products/blue-shirt/")).isEqualTo("page:/products/blue-shirt");
+        assertThat(ObservationService.placeholderSku("https://shop.pk/collections/men/products/blue-shirt"))
+                .isEqualTo("page:/products/blue-shirt");
+        assertThatThrownBy(() -> ObservationService.placeholderSku("https://shop.pk/")).isInstanceOf(ValidationException.class);
+    }
 }

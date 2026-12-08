@@ -29,6 +29,17 @@ class BaseAdapter {
   getCurrency() { return null; }             // 3-letter code such as "PKR" or "USD", or null when unsure
   getPriceElement() { return null; }         // where the verdict badge is drawn (next to the price)
 
+  // ---- product cards in a shop's grid (cards.js); url is a URL object of the card's link ----
+  // Is the link a product page? Most shops (Shopify, WooCommerce) use /products/<name> or /product/<name>.
+  static isProductLink(url) {
+    return /^(?:\/collections\/[^/]+)?\/products?\/[^/]+\/?$/.test(url.pathname);
+  }
+
+  // The SKU the link itself shows, or null: then the server matches the card by its page address.
+  static skuFromLink(url) {
+    return null;
+  }
+
   // ---- shared logic: the same for every store ----
 
   // Only the page address without "?..." and "#...": tracking parameters are never sent (NFR-03).

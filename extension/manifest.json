@@ -29,7 +29,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.daraz.pk/products/*",
+        "https://www.daraz.pk/*",
         "http://localhost:8080/sample-store/*"
       ],
       "js": [
@@ -37,6 +37,7 @@
         "adapters/DarazAdapter.js",
         "adapters/SampleStoreAdapter.js",
         "adapters/GenericAdapter.js",
+        "cards.js",
         "content.js"
       ],
       "run_at": "document_idle"
