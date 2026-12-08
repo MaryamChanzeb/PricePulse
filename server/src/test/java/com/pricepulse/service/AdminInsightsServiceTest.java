@@ -1,11 +1,13 @@
 package com.pricepulse.service;
 
 import com.pricepulse.TestUsers;
+import com.pricepulse.dto.AdminDashboardResponse;
 import com.pricepulse.dto.AdminOverviewResponse;
 import com.pricepulse.dto.ExtensionUserResponse;
 import com.pricepulse.exception.RoleAccessDeniedException;
 import com.pricepulse.model.ObservationStatus;
 import com.pricepulse.model.User;
+import com.pricepulse.repository.AdminAnalyticsRepository;
 import com.pricepulse.repository.PriceObservationRepository;
 import com.pricepulse.repository.ProductRepository;
 import com.pricepulse.repository.StoreRepository;
@@ -17,13 +19,16 @@ import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -37,12 +42,14 @@ class AdminInsightsServiceTest {
     private final ProductRepository products = mock(ProductRepository.class);
     private final PriceObservationRepository observations = mock(PriceObservationRepository.class);
     private final WatchItemRepository watches = mock(WatchItemRepository.class);
+    private final AdminAnalyticsRepository analytics = mock(AdminAnalyticsRepository.class);
     private AdminInsightsService service;
     private User admin;
 
     @BeforeEach
     void setUp() {
-        service = new AdminInsightsService(users, stores, products, observations, watches, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new AdminInsightsService(users, stores, products, observations, watches, analytics,
+                Clock.fixed(NOW, ZoneOffset.UTC));
         admin = TestUsers.admin(9L, "admin@pp.pk");
         when(users.findById(9L)).thenReturn(Optional.of(admin));
     }
@@ -80,6 +87,55 @@ class AdminInsightsServiceTest {
         assertThat(rows.get(0).pricesSent()).isEqualTo(14);
         assertThat(rows.get(1).watching()).isEqualTo(1);
         assertThat(rows.get(1).lastActivity()).isEqualTo(NOW.minus(Duration.ofDays(20))); // the newer of the two
+        assertThat(rows.get(0).usageSeconds()).isNull(); // usage table not there yet: "not tracked", not 0
+    }
+
+    @Test
+    void extensionUsersShowUsageTimeProductsViewedAndTheLatestHeartbeat() {
+        User sara = TestUsers.shopper(1L, "sara@mail.pk");
+        User newcomer = TestUsers.shopper(3L, "n@mail.pk");
+        when(users.findShoppersNewestFirst()).thenReturn(List.of(newcomer, sara));
+        when(observations.activityPerUser()).thenReturn(List.<Object[]>of(new Object[] {1L, 4L, NOW.minus(Duration.ofDays(3))}));
+        when(watches.watchingPerUser()).thenReturn(List.of());
+        when(analytics.usageTracked()).thenReturn(true);
+        when(analytics.usagePerUser()).thenReturn(Map.of(1L, new AdminAnalyticsRepository.Usage(9300, NOW.minus(Duration.ofMinutes(12)))));
+        when(analytics.productsViewedPerUser()).thenReturn(Map.of(1L, 37L));
+
+        List<ExtensionUserResponse> rows = service.extensionUsers(9L);
+
+        assertThat(rows.get(0).usageSeconds()).isEqualTo(9300L);
+        assertThat(rows.get(0).productsViewed()).isEqualTo(37);
+        assertThat(rows.get(0).lastActivity()).isEqualTo(NOW.minus(Duration.ofMinutes(12))); // the heartbeat is newer
+        assertThat(rows.get(1).usageSeconds()).isZero();
+        assertThat(rows.get(1).status()).isEqualTo("NO_ACTIVITY");
+    }
+
+    @Test
+    void dashboardCombinesKpisActivityTopListsAndModeration() {
+        when(users.countShoppers()).thenReturn(12L);
+        when(analytics.usageTracked()).thenReturn(true);
+        when(analytics.activeUsersSince(any())).thenReturn(4L);
+        when(analytics.usersSeenSince(any())).thenReturn(1L);
+        when(analytics.productsViewed()).thenReturn(250L);
+        when(analytics.totalUsageSeconds()).thenReturn(7200L);
+        when(observations.countByStatus(ObservationStatus.FLAGGED)).thenReturn(3L);
+        LocalDate today = LocalDate.of(2026, 12, 6);
+        when(analytics.activityByDay(today.minusDays(13))).thenReturn(List.of(
+                new AdminAnalyticsRepository.Day(today.minusDays(1), 2, 30, 600),
+                new AdminAnalyticsRepository.Day(today, 4, 55, 1200)));
+        when(analytics.topProducts(any(), anyInt())).thenReturn(List.of(
+                new AdminAnalyticsRepository.TopItem(5L, "Crew Neck T-Shirt", "Outfitters", 9, 3)));
+        when(analytics.topStores(any(), anyInt())).thenReturn(List.of());
+        when(analytics.shopperPricesByStatus()).thenReturn(Map.of("ACCEPTED", 240L, "FLAGGED", 2L));
+
+        AdminDashboardResponse dashboard = service.dashboard(9L);
+
+        assertThat(dashboard.kpis()).isEqualTo(new AdminDashboardResponse.Kpis(12, 4, 1, 250, 7200, 3));
+        assertThat(dashboard.activity()).extracting(AdminDashboardResponse.DayActivity::productsViewed).containsExactly(30L, 55L);
+        assertThat(dashboard.topProducts().get(0).name()).isEqualTo("Crew Neck T-Shirt");
+        // REJECTED is listed even with no row; FLAGGED counts every waiting price, the tracker's too
+        assertThat(dashboard.moderation()).containsEntry("ACCEPTED", 240L).containsEntry("FLAGGED", 3L).containsEntry("REJECTED", 0L);
+        assertThat(dashboard.usageTracked()).isTrue();
     }
 
     @Test

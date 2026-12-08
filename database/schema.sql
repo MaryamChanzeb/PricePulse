@@ -120,6 +120,19 @@ CREATE TABLE notifications (
 -- The extension asks for the unread count every minute (FR-31).
 CREATE INDEX ix_notifications_user_read ON notifications (user_id, is_read);
 
+-- Extension usage time (admin dashboard): one row per user per day. The extension sends a heartbeat about once a
+-- minute while the shopper is really using a shop page (tab in front, mouse or keys used recently).
+CREATE TABLE extension_usage (
+    user_id        BIGINT         NOT NULL,
+    day            DATE           NOT NULL,
+    active_seconds INTEGER        NOT NULL DEFAULT 0,
+    last_seen      TIMESTAMPTZ(6) NOT NULL,
+    CONSTRAINT pk_extension_usage PRIMARY KEY (user_id, day),
+    CONSTRAINT fk_extension_usage_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT ck_extension_usage_seconds CHECK (active_seconds >= 0)
+);
+CREATE INDEX ix_extension_usage_last_seen ON extension_usage (last_seen);
+
 -- Supabase automatically publishes every table in the "public" schema through its own web API.
 -- Row Level Security ON with no rules = that public API can read and change nothing.
 -- The Price Pulse server connects as the database owner, which is not limited by these rules (NFR-02).
@@ -130,3 +143,4 @@ ALTER TABLE price_observations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE discount_verdicts  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE watchlist_items    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notifications      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE extension_usage    ENABLE ROW LEVEL SECURITY;

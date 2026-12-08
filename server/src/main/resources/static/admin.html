@@ -7,165 +7,210 @@
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/admin.css">
 </head>
 <body class="pp-admin">
-  <nav class="navbar navbar-expand-lg pp-navbar">
-    <div class="container">
-      <a class="navbar-brand" href="#overview"><img class="pp-logo" src="img/logo.png" alt="" width="30" height="30">Price Pulse <span class="pp-admin-tag">Admin</span></a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav-menu"
-              aria-controls="nav-menu" aria-expanded="false" aria-label="Open menu">
-        <span class="navbar-toggler-icon"></span>
-        <span class="pp-toggler-dot" id="nav-toggler-dot" hidden></span>
-      </button>
-      <div class="collapse navbar-collapse" id="nav-menu">
-        <ul class="navbar-nav me-auto">
-          <li class="nav-item"><a class="nav-link active" href="#overview" data-admin-link="overview">Overview</a></li>
-          <li class="nav-item"><a class="nav-link" href="#users" data-admin-link="users">Extension users</a></li>
-          <li class="nav-item"><a class="nav-link" href="#flagged" data-admin-link="flagged">Flagged <span class="pp-count" id="nav-flagged-count" hidden>0</span></a></li>
-          <li class="nav-item"><a class="nav-link" href="#stores" data-admin-link="stores">Stores</a></li>
-          <li class="nav-item"><a class="nav-link" href="#summary" data-admin-link="summary">Summary</a></li>
-        </ul>
-        <div class="d-flex align-items-center gap-2 py-2 py-lg-0">
-          <span class="navbar-text small pp-user-chip" id="nav-user-name"></span>
-          <button type="button" class="btn btn-sm pp-btn-logout" id="nav-logout">Log out</button>
-        </div>
+  <a class="visually-hidden-focusable pp-skip" href="#admin-main">Skip to content</a>
+  <div class="pp-shell" id="shell">
+
+    <!-- Sidebar: drawer on small screens, collapsible icon rail on large screens -->
+    <aside class="pp-side" id="side" aria-label="Admin navigation">
+      <div class="pp-side-head">
+        <a class="pp-side-brand" href="#overview" data-view-link="overview">
+          <img src="img/logo.png" alt="" width="32" height="32">
+          <span class="pp-side-text">Price Pulse <span class="pp-admin-tag">Admin</span></span>
+        </a>
       </div>
+
+      <nav class="pp-side-nav">
+        <a class="pp-side-link" href="#overview" data-view-link="overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span class="pp-side-text">Dashboard</span>
+        </a>
+        <a class="pp-side-link" href="#users" data-view-link="users">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="pp-side-text">Extension users</span>
+        </a>
+        <a class="pp-side-link" href="#flagged" data-view-link="flagged">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+          <span class="pp-side-text">Flagged prices</span>
+          <span class="pp-side-count" id="nav-flagged-count" hidden>0</span>
+        </a>
+      </nav>
+
+      <div class="pp-side-foot">
+        <button type="button" class="pp-side-link pp-side-collapse" id="side-collapse" aria-label="Collapse sidebar" aria-expanded="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>
+          <span class="pp-side-text">Collapse</span>
+        </button>
+        <div class="pp-side-user">
+          <span class="pp-avatar" id="side-avatar" aria-hidden="true">A</span>
+          <span class="pp-side-text min-w-0">
+            <span class="pp-side-name" id="nav-user-name"></span>
+            <span class="pp-side-role">Administrator</span>
+          </span>
+        </div>
+        <button type="button" class="pp-side-link pp-side-logout" id="nav-logout">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+          <span class="pp-side-text">Log out</span>
+        </button>
+      </div>
+    </aside>
+    <div class="pp-side-backdrop" id="side-backdrop" hidden></div>
+
+    <div class="pp-main">
+      <header class="pp-topbar">
+        <button type="button" class="pp-menu-btn" id="side-open" aria-label="Open menu" aria-controls="side" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="min-w-0">
+          <span class="pp-kicker" id="view-kicker">Admin portal</span>
+          <h1 class="pp-top-title" id="view-title">Dashboard</h1>
+        </div>
+        <div class="pp-top-actions">
+          <button type="button" class="btn btn-pp btn-sm" id="btn-track" title="Reads the pages of watched and recently seen products again now (normally every 6 hours)">Check prices now</button>
+          <button type="button" class="btn btn-glass btn-sm" id="btn-refresh">Refresh</button>
+        </div>
+      </header>
+
+      <main id="admin-main" class="pp-admin-main" tabindex="-1">
+        <div id="page-alert"></div>
+
+        <!-- ===== Dashboard ===== -->
+        <section id="view-overview" class="pp-view" data-view="overview" aria-labelledby="view-title">
+          <p class="pp-note" id="usage-note" hidden>
+            Usage time is not tracked yet. Run <code>database/migrate-telemetry.sql</code> once in the Supabase SQL editor;
+            the extension then reports active time about once a minute.
+          </p>
+
+          <div class="pp-stats" id="kpis" aria-live="polite">
+            <div class="pp-stat-card pp-skeleton"></div><div class="pp-stat-card pp-skeleton"></div>
+            <div class="pp-stat-card pp-skeleton"></div><div class="pp-stat-card pp-skeleton"></div>
+            <div class="pp-stat-card pp-skeleton"></div>
+          </div>
+
+          <div class="pp-dash-grid">
+            <article class="pp-acard pp-acard-wide" aria-labelledby="trend-title">
+              <div class="pp-acard-head">
+                <div>
+                  <h2 class="pp-acard-title" id="trend-title">Activity, last 14 days</h2>
+                  <p class="pp-acard-sub" id="trend-sub">Different products the extension recorded each day</p>
+                </div>
+                <div class="pp-seg" role="tablist" aria-label="Activity measure">
+                  <button type="button" role="tab" data-measure="productsViewed" aria-selected="true">Products</button>
+                  <button type="button" role="tab" data-measure="activeUsers" aria-selected="false">Users</button>
+                  <button type="button" role="tab" data-measure="usageSeconds" aria-selected="false">Usage</button>
+                </div>
+              </div>
+              <div class="pp-bars" id="trend-chart"></div>
+              <details class="pp-table-toggle">
+                <summary>Show as table</summary>
+                <div class="table-responsive"><table class="table table-sm mb-0 pp-mini-table" id="trend-table"></table></div>
+              </details>
+            </article>
+
+            <article class="pp-acard" aria-labelledby="moderation-title">
+              <div class="pp-acard-head">
+                <div>
+                  <h2 class="pp-acard-title" id="moderation-title">Shopper prices</h2>
+                  <p class="pp-acard-sub">Accepted, held for review (&gt;60% change) and rejected</p>
+                </div>
+              </div>
+              <div class="pp-stack" id="moderation-bar" role="img"></div>
+              <ul class="pp-legend" id="moderation-legend"></ul>
+              <a class="btn btn-sm btn-outline-pp mt-2" href="#flagged" data-view-link="flagged">Review flagged prices</a>
+            </article>
+
+            <article class="pp-acard pp-acard-wide" aria-labelledby="top-products-title">
+              <div class="pp-acard-head">
+                <div>
+                  <h2 class="pp-acard-title" id="top-products-title">Top products</h2>
+                  <p class="pp-acard-sub">Most shoppers in the last 30 days</p>
+                </div>
+              </div>
+              <ol class="pp-hbars" id="top-products"></ol>
+            </article>
+
+            <article class="pp-acard" aria-labelledby="top-stores-title">
+              <div class="pp-acard-head">
+                <div>
+                  <h2 class="pp-acard-title" id="top-stores-title">Top stores</h2>
+                  <p class="pp-acard-sub">Different products seen in the last 30 days</p>
+                </div>
+              </div>
+              <ol class="pp-hbars pp-hbars-amber" id="top-stores"></ol>
+            </article>
+          </div>
+        </section>
+
+        <!-- ===== Extension users ===== -->
+        <section id="view-users" class="pp-view" data-view="users" aria-labelledby="view-title" hidden>
+          <div class="pp-acard">
+            <div class="pp-toolbar">
+              <div class="pp-chips" role="group" aria-label="Show users" id="users-chips">
+                <button type="button" class="pp-chip" data-user-filter="all" aria-pressed="true">All</button>
+                <button type="button" class="pp-chip" data-user-filter="ACTIVE" aria-pressed="false">Active (7 days)</button>
+                <button type="button" class="pp-chip" data-user-filter="IDLE" aria-pressed="false">Idle</button>
+                <button type="button" class="pp-chip" data-user-filter="INACTIVE" aria-pressed="false">Inactive</button>
+                <button type="button" class="pp-chip" data-user-filter="NO_ACTIVITY" aria-pressed="false">No activity</button>
+              </div>
+              <div class="d-flex gap-2 align-items-center flex-wrap">
+                <label for="users-search" class="visually-hidden">Search users</label>
+                <input id="users-search" type="search" class="form-control form-control-sm pp-admin-search" placeholder="Search name, e-mail or ID">
+                <label for="users-sort" class="visually-hidden">Sort users</label>
+                <select id="users-sort" class="form-select form-select-sm pp-sort">
+                  <option value="lastActivity">Last activity</option>
+                  <option value="usageSeconds">Usage time</option>
+                  <option value="productsViewed">Products viewed</option>
+                  <option value="name">Name</option>
+                </select>
+              </div>
+            </div>
+            <p id="users-empty" class="pp-empty mb-0" hidden>No shopper has used the extension yet. When someone browses a shop
+              with Price Pulse, they appear here.</p>
+            <div class="table-responsive pp-table-wrap" id="users-wrap" hidden>
+              <table class="table align-middle mb-0 pp-table pp-users-table">
+                <thead>
+                  <tr>
+                    <th scope="col">User</th>
+                    <th scope="col"><button type="button" class="pp-sort-btn" data-sort="usageSeconds">Usage time</button></th>
+                    <th scope="col"><button type="button" class="pp-sort-btn" data-sort="lastActivity">Last activity</button></th>
+                    <th scope="col" class="text-end"><button type="button" class="pp-sort-btn" data-sort="productsViewed">Products viewed</button></th>
+                    <th scope="col" class="text-end">Prices sent</th>
+                    <th scope="col" class="text-end">Watching</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="users-rows"></tbody>
+              </table>
+            </div>
+            <p class="pp-acard-sub mt-2 mb-0">E-mail addresses are masked. Usage time counts minutes when a shop tab with Price
+              Pulse was in front and in use.</p>
+          </div>
+        </section>
+
+        <!-- ===== Flagged prices (FR-36, FR-37) ===== -->
+        <section id="view-flagged" class="pp-view" data-view="flagged" aria-labelledby="view-title" hidden>
+          <div class="pp-acard">
+            <p class="pp-acard-sub">Prices that changed by more than 60% from the last accepted price. They are not used in any
+              verdict until you approve them (FR-13, FR-37). <strong><span id="flagged-count">0</span> waiting.</strong></p>
+            <p id="flagged-empty" class="pp-empty mb-0" hidden>Nothing to review. Every price is either accepted or decided.</p>
+            <div class="table-responsive pp-table-wrap" id="flagged-wrap" hidden>
+              <table class="table align-middle mb-0 pp-table" id="flagged-table">
+                <thead>
+                  <tr><th scope="col">Product</th><th scope="col">Submitted by</th><th scope="col">Price</th>
+                      <th scope="col">Last known</th><th scope="col">When</th><th scope="col">Action</th></tr>
+                </thead>
+                <tbody id="flagged-rows"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
-  </nav>
+  </div>
 
-  <!-- Wireframe Screen 5, extended into an operations dashboard -->
-  <main class="container py-4">
-    <div id="page-alert"></div>
-
-    <div class="pp-view-head">
-      <div>
-        <span class="pp-kicker">Admin portal</span>
-        <h1 class="mt-2">Operations dashboard</h1>
-        <p class="pp-muted mb-0">Shoppers, extension activity, prices waiting for review and the stores Price Pulse accepts.</p>
-      </div>
-      <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-pp" id="btn-track" title="Reads the pages of watched and recently seen products again now (normally every 6 hours)">Check prices now</button>
-        <button type="button" class="btn btn-glass" id="btn-refresh">Refresh</button>
-      </div>
-    </div>
-
-    <!-- KPI cards -->
-    <section id="overview" class="pp-block pp-admin-block" aria-labelledby="overview-title">
-      <div class="pp-block-head">
-        <span class="pp-kicker">Overview</span>
-        <h2 id="overview-title">At a glance</h2>
-      </div>
-      <div class="pp-kpis" id="kpis" aria-live="polite">
-        <div class="pp-kpi pp-skeleton"></div><div class="pp-kpi pp-skeleton"></div><div class="pp-kpi pp-skeleton"></div>
-        <div class="pp-kpi pp-skeleton"></div><div class="pp-kpi pp-skeleton"></div><div class="pp-kpi pp-skeleton"></div>
-      </div>
-    </section>
-
-    <!-- Extension users -->
-    <section id="users" class="pp-block pp-admin-block" aria-labelledby="users-title">
-      <div class="pp-block-head d-flex flex-wrap justify-content-between align-items-end gap-3">
-        <div>
-          <span class="pp-kicker">Chrome extension</span>
-          <h2 id="users-title">Extension users</h2>
-          <p class="pp-muted mb-0">Shopper accounts with the prices they sent from the extension and the products they watch.
-            Addresses are masked.</p>
-        </div>
-        <div class="d-flex flex-wrap gap-2 align-items-center">
-          <label for="users-search" class="visually-hidden">Search users</label>
-          <input id="users-search" type="search" class="form-control form-control-sm pp-admin-search" placeholder="Search name">
-        </div>
-      </div>
-      <div class="pp-chips mb-3" role="group" aria-label="Show users" id="users-chips">
-        <button type="button" class="pp-chip" data-user-filter="all" aria-pressed="true">All</button>
-        <button type="button" class="pp-chip" data-user-filter="ACTIVE" aria-pressed="false">Active (7 days)</button>
-        <button type="button" class="pp-chip" data-user-filter="IDLE" aria-pressed="false">Idle</button>
-        <button type="button" class="pp-chip" data-user-filter="INACTIVE" aria-pressed="false">Inactive</button>
-        <button type="button" class="pp-chip" data-user-filter="NO_ACTIVITY" aria-pressed="false">No activity yet</button>
-      </div>
-      <p id="users-empty" class="pp-empty mb-0" hidden>No shopper has used the extension yet. When someone opens a product page
-        with Price Pulse or watches a product, they appear here.</p>
-      <div class="table-responsive pp-table-wrap" id="users-wrap" hidden>
-        <table class="table align-middle mb-0 pp-table">
-          <thead>
-            <tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Last extension activity</th>
-                <th scope="col" class="text-end">Prices sent</th><th scope="col" class="text-end">Watching</th>
-                <th scope="col">Status</th></tr>
-          </thead>
-          <tbody id="users-rows"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Flagged prices (FR-36, FR-37) -->
-    <section id="flagged" class="pp-block pp-admin-block" aria-labelledby="flagged-title">
-      <div class="pp-block-head">
-        <span class="pp-kicker">Moderation</span>
-        <h2 id="flagged-title">Flagged price observations (<span id="flagged-count">0</span>)</h2>
-        <p class="pp-muted mb-0">Prices that changed by more than 60% from the last accepted price. They are not used
-          in any verdict until you approve them (FR-13, FR-37).</p>
-      </div>
-      <p id="flagged-empty" class="pp-empty mb-0" hidden>Nothing to review. Every price is either accepted or decided.</p>
-      <div class="table-responsive pp-table-wrap">
-        <table class="table align-middle mb-0 pp-table" id="flagged-table" hidden>
-          <thead>
-            <tr><th scope="col">Product</th><th scope="col">Submitted by</th><th scope="col">Price</th>
-                <th scope="col">Last known</th><th scope="col">When</th><th scope="col">Action</th></tr>
-          </thead>
-          <tbody id="flagged-rows"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Stores (FR-38) -->
-    <section id="stores" class="pp-block pp-admin-block" aria-labelledby="stores-title">
-      <div class="pp-block-head">
-        <span class="pp-kicker">Stores</span>
-        <h2 id="stores-title">Supported stores</h2>
-        <p class="pp-muted mb-0">A shop is also added automatically the first time a shopper uses Price Pulse on it.
-          Find products reads up to 20 of a shop's public product pages. Disable a store to stop Price Pulse accepting its prices.</p>
-      </div>
-      <form id="form-store" class="pp-store-form mb-3" novalidate>
-        <div class="row g-2 align-items-end">
-          <div class="col-12 col-md-4">
-            <label for="store-name" class="form-label small fw-semibold">Store name</label>
-            <input id="store-name" class="form-control" maxlength="100" required>
-          </div>
-          <div class="col-12 col-md-4">
-            <label for="store-domain" class="form-label small fw-semibold">Domain</label>
-            <input id="store-domain" class="form-control" placeholder="example.pk" maxlength="255" required>
-          </div>
-          <div class="col-6 col-md-2">
-            <label for="store-currency" class="form-label small fw-semibold">Currency</label>
-            <input id="store-currency" class="form-control" value="PKR" maxlength="3">
-          </div>
-          <div class="col-6 col-md-2 d-grid">
-            <button type="submit" class="btn btn-pp">+ Add store</button>
-          </div>
-        </div>
-      </form>
-      <ul class="pp-store-rows list-unstyled mb-0" id="store-list"></ul>
-    </section>
-
-    <!-- Summary (FR-39) -->
-    <section id="summary" class="pp-block pp-admin-block" aria-labelledby="summary-title">
-      <div class="pp-block-head">
-        <span class="pp-kicker">Verdicts</span>
-        <h2 id="summary-title">Summary per store</h2>
-        <p class="pp-muted mb-0" id="summary-totals"></p>
-      </div>
-      <div class="table-responsive pp-table-wrap">
-        <table class="table align-middle mb-0 pp-table">
-          <thead>
-            <tr><th scope="col">Store</th><th scope="col">Products</th><th scope="col">Observations</th>
-                <th scope="col">Genuine</th><th scope="col">Inflated</th><th scope="col">Hike before sale</th>
-                <th scope="col">Permanent sale</th><th scope="col">Not enough data</th></tr>
-          </thead>
-          <tbody id="summary-rows"></tbody>
-        </table>
-      </div>
-    </section>
-  </main>
-
+  <div class="pp-tooltip" id="chart-tip" role="presentation" hidden></div>
   <div id="toast-area" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

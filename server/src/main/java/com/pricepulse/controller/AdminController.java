@@ -1,5 +1,6 @@
 package com.pricepulse.controller;
 
+import com.pricepulse.dto.AdminDashboardResponse;
 import com.pricepulse.dto.AdminOverviewResponse;
 import com.pricepulse.dto.AdminSummaryResponse;
 import com.pricepulse.dto.ArchiveLookupResponse;
@@ -7,6 +8,7 @@ import com.pricepulse.dto.DecisionRequest;
 import com.pricepulse.dto.DiscoveryResponse;
 import com.pricepulse.dto.ExtensionUserResponse;
 import com.pricepulse.dto.TrackerRunResponse;
+import com.pricepulse.dto.UserProductResponse;
 import com.pricepulse.dto.VerdictResponse;
 import com.pricepulse.dto.FlaggedObservationResponse;
 import com.pricepulse.dto.StoreRequest;
@@ -50,7 +52,20 @@ public class AdminController {
         return insightsService.overview(caller.id());
     }
 
-    /** Shoppers and their Chrome extension activity (prices sent, products watched, last activity). */
+    /** The Overview dashboard: KPI cards, daily activity, top products and stores, moderation. */
+    @GetMapping("/dashboard")
+    public AdminDashboardResponse dashboard(@AuthenticationPrincipal AuthenticatedUser caller) {
+        return insightsService.dashboard(caller.id());
+    }
+
+    /** The products one shopper's extension recorded, most recent first. */
+    @GetMapping("/extension-users/{id}/products")
+    public List<UserProductResponse> userProducts(@AuthenticationPrincipal AuthenticatedUser caller,
+                                                  @PathVariable("id") Long userId) {
+        return insightsService.productsOf(caller.id(), userId);
+    }
+
+    /** Shoppers and their Chrome extension activity (usage time, products viewed, prices sent, last activity). */
     @GetMapping("/extension-users")
     public List<ExtensionUserResponse> extensionUsers(@AuthenticationPrincipal AuthenticatedUser caller) {
         return insightsService.extensionUsers(caller.id());
