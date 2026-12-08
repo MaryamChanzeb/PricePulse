@@ -45,7 +45,8 @@ class AlertEmailServiceTest {
         jacket = new Product(new Store("Daraz", "daraz.pk", "PKR", true), "924", "Men's <Bomber> Jacket",
                 "https://www.daraz.pk/products/j-i924.html", null);
         ReflectionTestUtils.setField(jacket, "id", 7L);
-        service = new AlertEmailService(sender, observations, verdicts, "https://pricepulse.example/");
+        service = new AlertEmailService(sender, observations, verdicts, com.pricepulse.TestRules.defaults(),
+                "https://pricepulse.example/");
         when(observations.findByProductAndStatusOrderByObservedAtDesc(jacket, ObservationStatus.ACCEPTED))
                 .thenReturn(List.of(price("9093", "12999", 0), price("9500", null, 10), price("8800", null, 20),
                         price("7000", null, 45))); // newest first; the 45-day-old price is outside the 30 days

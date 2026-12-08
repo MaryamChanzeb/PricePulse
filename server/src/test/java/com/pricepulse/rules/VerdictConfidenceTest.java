@@ -22,7 +22,7 @@ class VerdictConfidenceTest {
     void notEnoughDataIsAlwaysEarly() {
         ConfidenceFinding finding = confidence.assess(Verdict.NOT_ENOUGH_DATA, 2, 3, rs("1000"), null, List.of());
         assertThat(finding.level()).isEqualTo(ConfidenceLevel.EARLY);
-        assertThat(finding.signals()).singleElement().asString().contains("2 of 3 checks");
+        assertThat(finding.signals()).singleElement().asString().contains("2 prices over");
     }
 
     @Test

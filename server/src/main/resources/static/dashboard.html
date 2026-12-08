@@ -161,12 +161,12 @@
           <h2 id="flow-title">From a product page to an alert in your inbox</h2>
         </div>
         <ol class="pp-steps">
-          <li class="pp-card"><span class="pp-step-no">1</span><div><h3>Open a product page</h3>
-            <p>The Chrome extension reads the price and shows the verdict badge right under it.</p></div></li>
-          <li class="pp-card"><span class="pp-step-no">2</span><div><h3>Watch Price &amp; Track</h3>
-            <p>Add it to your watchlist with a target. The server re-checks watched products every 6 hours.</p></div></li>
-          <li class="pp-card"><span class="pp-step-no">3</span><div><h3>History builds up</h3>
-            <p>After 3 checks over 7 days the verdict is settled: Genuine Deal, Inflated Discount or Permanent Sale.</p></div></li>
+          <li class="pp-card"><span class="pp-step-no">1</span><div><h3>Just browse</h3>
+            <p>Scroll past products or open one. The Chrome extension records every price it sees, with nothing to press.</p></div></li>
+          <li class="pp-card"><span class="pp-step-no">2</span><div><h3>Tracking runs by itself</h3>
+            <p>The server re-reads the products you saw about once a day. Set a target only if you want a price alert.</p></div></li>
+          <li class="pp-card"><span class="pp-step-no">3</span><div><h3>A sale arrives</h3>
+            <p>You see the price before it, any rise just before it, and the verdict: Genuine Deal, Inflated Discount or Permanent Sale.</p></div></li>
           <li class="pp-card"><span class="pp-step-no">4</span><div><h3>You are told once</h3>
             <p>A live alert here, a Chrome notification and, when e-mail is set up, an e-mail with the full price summary.</p></div></li>
         </ol>
@@ -238,7 +238,7 @@
       <div id="watchlist-empty" class="pp-card p-4 text-center" hidden>
         <p class="mb-1 fw-semibold">Your watchlist is empty.</p>
         <p class="mb-0 pp-muted">Open a product page (Daraz, any shop you turned on in the extension, or the
-          <a href="#store">Sample Store</a>) and press <strong>Watch Price &amp; Track</strong> on the Price Pulse badge or in the extension.</p>
+          <a href="#store">Sample Store</a>) and press <strong>Set price alert</strong> on the Price Pulse badge or in the extension. Products you see are tracked without it.</p>
       </div>
       <p id="watchlist-filter-empty" class="pp-muted" hidden>No product matches this filter.</p>
       <div id="watchlist" class="row row-cols-1 row-cols-lg-2 g-3"></div>
@@ -249,7 +249,7 @@
         <ul>
           <li><strong>One alert per drop:</strong> when the price reaches your target you are told once; the alert switches on again when the price goes back above the target.</li>
           <li><strong>Sharp drops:</strong> a fall of 20% or more in one step is also reported, even above your target.</li>
-          <li><strong>Early Tracking</strong> means fewer than 3 checks or under 7 days of history; the verdict is settled after that and you are told.</li>
+          <li><strong>Early Tracking</strong> means under 7 days of history, or a product on sale since it was first seen. Tracking carries on by itself and you are told when there is a verdict.</li>
           <li><strong>Near target</strong> shows products within 10% of your target; up to 20 products can be watched.</li>
         </ul>
       </aside>
@@ -359,7 +359,7 @@
             <h2 class="h6">How to test</h2>
             <ol class="pp-howto">
               <li><strong>Extension:</strong> log in from the Price Pulse popup and open any product above. The badge under the price shows its verdict.</li>
-              <li><strong>Watch:</strong> press <em>Watch Price &amp; Track</em> on the badge. The product appears in your <a href="#watchlist">Watchlist</a> at once.</li>
+              <li><strong>Set an alert (optional):</strong> press <em>Set price alert</em> on the badge. The product appears in your <a href="#watchlist">Watchlist</a> at once.</li>
               <li><strong>Price update:</strong> log in with a second account (another Chrome profile) and record a price below your target. Your <a href="#alerts">Alerts</a> update live and Chrome shows a notification.</li>
               <li><strong>Discount inflation:</strong> <em>Smart Watch X2</em> claims a "was" price far above its real history, and <em>Air Fryer 5L</em> was made dearer just before its sale: both should say <strong>Inflated Discount</strong>.</li>
               <li><strong>Compare:</strong> the speaker, power bank and others also exist at "Sample Store 2"; open <a href="#compare">Compare</a> to see the best price.</li>

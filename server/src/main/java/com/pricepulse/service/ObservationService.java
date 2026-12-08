@@ -124,7 +124,7 @@ public class ObservationService {
         // a suspicious, flagged request must not be able to rename a product for everybody.
         product.refreshDetails(input.title(), input.url(), input.imageUrl());
         if (origin == Origin.PAGE && !product.isArchiveChecked()
-                && observationRepository.countByProductAndStatus(product, ObservationStatus.ACCEPTED) < rules.minObservations()) {
+                && observationRepository.countByProductAndStatus(product, ObservationStatus.ACCEPTED) < rules.archiveBelowPrices()) {
             // too little history: look for older prices in the Internet Archive, after this answer is saved
             events.publishEvent(new TrackerEvents.HistoryNeeded(product.getId()));
         }

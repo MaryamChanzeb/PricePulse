@@ -31,6 +31,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -88,6 +89,25 @@ class AutomaticObservationServiceTest {
                 false, now.minus(Duration.ofDays(1)));
         when(observationRepository.findFirstByProductAndStatusOrderByObservedAtDesc(lamp, ObservationStatus.ACCEPTED))
                 .thenReturn(Optional.of(last));
+    }
+
+    @Test
+    void watchedProductsComeFirstAndShopsTakeTurnsWithACapPerShop() {
+        Store other = new Store("bags.pk", "bags.pk", "PKR", true);
+        ReflectionTestUtils.setField(other, "id", 4L);
+        List<Product> all = new ArrayList<>();
+        for (long id = 1; id <= 6; id++) {
+            Product product = new Product(id == 6 ? other : shop, "S" + id, "P" + id, "https://x.pk/products/" + id, null);
+            ReflectionTestUtils.setField(product, "id", id);
+            all.add(product);
+        }
+        when(productRepository.findWatchedIdsToTrack(any(), any())).thenReturn(List.of(5L));
+        when(productRepository.findSeenIdsToTrack(any(), any(), any())).thenReturn(List.of(1L, 2L, 3L, 4L, 6L));
+        when(productRepository.findAllById(any())).thenReturn(all);
+
+        assertThat(service.targetsToTrack(now, 100)).extracting(AutomaticObservationService.TrackTarget::productId)
+                .containsExactly(5L, 6L, 1L, 2L); // at most 3 pages of one shop in these settings
+        verify(productRepository).findSeenIdsToTrack(eq(now.minus(Duration.ofDays(60))), eq(now.minus(Duration.ofHours(20))), any());
     }
 
     @Test

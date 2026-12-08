@@ -177,8 +177,7 @@
       const looks = { LOOKS_SUSPICIOUS: 'discount looks suspicious', LOOKS_FAIR: 'discount looks fair so far',
         NO_DISCOUNT_CLAIMED: 'no discount claimed' };
       document.getElementById('verdict-panel').className = 'pp-verdict-panel pp-verdict-early';
-      document.getElementById('verdict-word').textContent = 'EARLY TRACKING: ' + early.checks + '/' +
-        early.checksNeeded + ' CHECKS - ' + (looks[early.assessment] || '').toUpperCase();
+      document.getElementById('verdict-word').textContent = 'TRACKING AUTOMATICALLY: DAY ' + early.day + ' - ' + (looks[early.assessment] || '').toUpperCase();
       document.getElementById('verdict-real').textContent = early.progress;
       let text = early.reason;
       if (early.cheapestElsewhere) {
@@ -187,7 +186,38 @@
       }
       document.getElementById('verdict-reason').textContent = text;
     }
+    showSaleStory(verdict.saleStory);
     updateShareButton();
+  }
+
+  // Earlier price -> raised price (only when it was raised) -> sale price -> what the store claims, with dates.
+  function showSaleStory(story) {
+    document.getElementById('sale-story').hidden = !story;
+    if (!story) {
+      return;
+    }
+    const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const steps = [['Price before the sale', PP.rupees(story.earlierPrice), day(story.earlierAt), '']];
+    if (story.peakPrice !== null) {
+      steps.push(['Raised before the sale to', PP.rupees(story.peakPrice), day(story.peakAt), 'pp-story-up']);
+    }
+    steps.push(['Sale price', PP.rupees(story.salePrice), 'since ' + day(story.saleSince), 'pp-story-sale']);
+    if (story.claimedPct !== null) {
+      steps.push(['Store claims', PP.percent(story.claimedPct) + ' off', 'was ' + PP.rupees(story.claimedPrice), 'pp-story-claim']);
+    }
+    document.getElementById('sale-story-steps').replaceChildren(...steps.map(([label, value, note, css]) => {
+      const item = PP.el('li', css);
+      item.append(PP.el('span', 'pp-story-label', label), PP.el('strong', null, value), PP.el('span', 'pp-story-label', note));
+      return item;
+    }));
+    document.getElementById('sale-story-text').textContent = story.summary;
+    const real = Number(story.realPct);
+    document.getElementById('verdict-real').textContent = 'Against the price before the sale: ' +
+      (real > 0 ? PP.percent(real) + ' cheaper.' : real < 0 ? PP.percent(-real) + ' more expensive.' : 'no cheaper.');
+    const ninetyDays = document.querySelector('[data-days="90"]');
+    if (Date.now() - new Date(story.earlierAt).getTime() > 29 * 864e5 && !ninetyDays.classList.contains('active')) {
+      ninetyDays.click(); // the chart must show the price the story starts with
+    }
   }
 
   function updateShareButton() {
@@ -233,7 +263,7 @@
   function showTargetStatus() {
     const status = document.getElementById('target-status');
     if (!watchItem) {
-      status.textContent = 'Not on your watchlist yet. Save a target to watch this product.';
+      status.textContent = 'Tracked automatically. Save a target only if you want a price alert.';
     } else if (watchItem.alertArmed) {
       status.textContent = 'Status: armed (alerts once per drop).';
     } else {

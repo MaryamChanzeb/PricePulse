@@ -42,8 +42,8 @@ public class VerdictConfidence {
                                     BigDecimal claimedPercent, List<BigDecimal> otherStorePrices) {
         List<String> signals = new ArrayList<>();
         if (verdict == null || verdict == Verdict.NOT_ENOUGH_DATA) {
-            signals.add(checks + " of " + config.minObservations() + " checks, " + historyDays + " of "
-                    + config.minHistoryDays() + " days: still collecting price history.");
+            signals.add("Tracked automatically: " + checks + (checks == 1 ? " price" : " prices") + " over " + historyDays
+                    + (historyDays == 1 ? " day" : " days") + " so far.");
             return new ConfidenceFinding(ConfidenceLevel.EARLY, signals);
         }
 

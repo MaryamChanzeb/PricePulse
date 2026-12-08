@@ -62,6 +62,15 @@ public interface PriceObservationRepository extends JpaRepository<PriceObservati
     @Query("select o.user.id, count(o), max(o.observedAt) from PriceObservation o where o.user is not null group by o.user.id")
     List<Object[]> activityPerUser();
 
+    /** Rows of [product id, user id, last time that user's extension saw it], without users who watch the product. */
+    @Query("""
+            select o.product.id, o.user.id, max(o.observedAt) from PriceObservation o
+            where o.product.id in :ids and o.user is not null and o.observedAt > :after
+              and not exists (select w.id from WatchItem w where w.user = o.user and w.product = o.product)
+            group by o.product.id, o.user.id
+            """)
+    List<Object[]> lastSeenByNonWatchers(@Param("ids") Collection<Long> ids, @Param("after") Instant after);
+
     /** Admin overview: users who sent at least one price since the given time. */
     @Query("select count(distinct o.user.id) from PriceObservation o where o.user is not null and o.observedAt > :after")
     long countActiveUsersSince(@Param("after") Instant after);

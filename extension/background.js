@@ -4,7 +4,7 @@
 //   { ok: true,  data: ... }
 //   { ok: false, error: 'offline' | 'auth' | 'invalid', message: 'text for the user' }
 
-importScripts('config.js', 'localStore.js'); // API_ORIGIN (the server address); PPLocal (this browser's history)
+importScripts('config.js', 'localStore.js', 'tracker.js'); // API_ORIGIN; PPLocal (this browser's history); PPTracker
 const API_BASE = API_ORIGIN + '/api';
 const REQUEST_TIMEOUT_MS = 5000;
 const SESSION_KEY = 'session';
@@ -173,18 +173,18 @@ async function finishLogin(reply) {
 }
 
 // FR-07, FR-09, FR-22: content.js read a product page; send it to the server and return the verdict.
-// Nothing is sent while the shopper is logged out.
+// The price is always saved in this browser; nothing is sent while the shopper is logged out.
 async function handleObserve(message, sender) {
-  const session = await readSession();
-  if (!session || !session.token) {
-    return failure('auth', 'Please log in to Price Pulse.');
-  }
   const observation = message.observation;
   if (!observation || !observation.url || !observation.sku || !observation.price) {
     return failure('invalid', 'Could not read this page.');
   }
   await saveLocally([{ url: observation.url, title: observation.title, imageUrl: observation.imageUrl,
     currency: observation.currency, price: observation.price, was: observation.claimedOriginalPrice, source: 'page' }]);
+  const session = await readSession();
+  if (!session || !session.token) {
+    return failure('auth', 'Please log in to Price Pulse.');
+  }
   const reply = await apiRequest('/observations', {
     method: 'POST',
     auth: true,
@@ -354,9 +354,8 @@ async function handleWatch(message) {
   });
 }
 
-// "Watch Price & Track": one click from the badge or the popup. Watches the product with a target 5% below the
-// current price. The shopper then gets one alert when the price drops to the target (or 20% at once), and one
-// when Price Pulse has collected enough history for a real verdict.
+// "Set price alert": one click from the badge or the popup, only for an alert at a target 5% below the current price (or
+// a drop of 20% at once). Tracking never needs it: every product the shopper sees is tracked.
 const WATCH_TRACK_BELOW_PERCENT = 5;
 
 async function handleWatchTrack(message) {
@@ -454,16 +453,20 @@ function ensureUnreadAlarm() {
 }
 
 chrome.runtime.onInstalled.addListener(() => {
+  PPTracker.ensureAlarm();
   ensureUnreadAlarm();
   refreshUnreadBadge();
 });
 chrome.runtime.onStartup.addListener(() => {
+  PPTracker.ensureAlarm();
   ensureUnreadAlarm();
   refreshUnreadBadge();
 });
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === UNREAD_ALARM) {
     refreshUnreadBadge();
+  } else if (alarm.name === PPTracker.ALARM) {
+    PPTracker.run();
   }
 });
 
@@ -514,7 +517,7 @@ async function showNewAlerts() {
   if (fresh.length > MAX_POPUPS_AT_ONCE) {
     chrome.notifications.create('pp-alerts-' + Date.now(), {
       type: 'basic', iconUrl: 'icons/icon128.png', title: 'Price Pulse: ' + fresh.length + ' new alerts',
-      message: 'Several watched products changed. Click to see them.', priority: 2
+      message: 'Several products changed. Click to see them.', priority: 2
     });
     return;
   }

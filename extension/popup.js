@@ -285,16 +285,19 @@ async function loadPageVerdict() {
   if (early) {
     const look = EARLY[early.assessment] || EARLY.NO_DISCOUNT_CLAIMED;
     box.className = 'pp-verdict ' + look.css;
-    box.textContent = 'Early Tracking: ' + early.checks + '/' + early.checksNeeded + ' checks';
+    box.textContent = 'Tracking automatically: day ' + early.day;
     parts.unshift(look.words + ' (confidence: Low)');
     parts.push(early.progress);
     byId('verdict-numbers').textContent = parts.join(' | ');
     byId('verdict-reason').textContent = early.reason;
   }
   const watchTrack = byId('btn-watch-track');
-  watchTrack.hidden = !early;
+  watchTrack.hidden = false;
   watchTrack.disabled = false;
-  watchTrack.textContent = 'Watch Price & Track';
+  watchTrack.textContent = 'Set price alert (5% below)';
+  if (verdict.saleStory) {
+    byId('verdict-reason').textContent = verdict.saleStory.summary;
+  }
   byId('watch-result').hidden = true;
   loadInsights(result.productId, result.verdict);
 }
@@ -520,8 +523,8 @@ async function onWatchTrack() {
   const reply = await sendToBackground({ type: 'WATCH_TRACK', productId: currentProductId });
   if (reply.ok) {
     const result = byId('watch-result');
-    result.textContent = 'Watching. You will get one alert when the price is at or below ' +
-      rupees(reply.data.targetPrice) + ', and one when Price Pulse has enough history for a real verdict.';
+    result.textContent = 'Alert set: you are told once when the price is at or below ' +
+      rupees(reply.data.targetPrice) + '.';
     result.hidden = false;
     button.hidden = true;
   } else {
@@ -545,7 +548,7 @@ async function loadWatchlist() {
   const items = reply.data || [];
   if (items.length === 0) {
     byId('watchlist-summary').textContent =
-      'Your watchlist is empty. Press "Watch Price & Track" on a product page to start.';
+      'No price alerts yet. Products you see are tracked anyway; set an alert on a product page.';
     return;
   }
   const reached = items.filter((item) => item.currentPrice !== null && Number(item.currentPrice) <= Number(item.targetPrice));

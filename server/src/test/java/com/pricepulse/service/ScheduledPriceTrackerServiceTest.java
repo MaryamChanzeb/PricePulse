@@ -24,6 +24,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -48,7 +49,7 @@ class ScheduledPriceTrackerServiceTest {
     void setUp() {
         PageReaders readers = new PageReaders(List.of(new SampleStorePageReader(), new StructuredDataPageReader()));
         service = new ScheduledPriceTrackerService(automaticObservations, fetcher, readers, TestTracker.defaults());
-        when(automaticObservations.targetsToTrack(any())).thenReturn(List.of(
+        when(automaticObservations.targetsToTrack(any(), anyInt())).thenReturn(List.of(
                 new TrackTarget(1L, SPEAKER, "speaker-mini", "Bluetooth Speaker Mini"),
                 new TrackTarget(2L, BLOCKED, "A", "Blocked item"),
                 new TrackTarget(3L, NO_DATA, "B", "Plain item")));
@@ -79,16 +80,33 @@ class ScheduledPriceTrackerServiceTest {
     }
 
     @Test
+    void aShopThatAnswersTooManyRequestsIsLeftAloneForTheRestOfTheRun() {
+        when(automaticObservations.targetsToTrack(any(), anyInt())).thenReturn(List.of(
+                new TrackTarget(4L, "https://busy.pk/products/a", "A", "First"),
+                new TrackTarget(1L, SPEAKER, "speaker-mini", "Bluetooth Speaker Mini"),
+                new TrackTarget(5L, "https://busy.pk/products/b", "B", "Second")));
+        when(fetcher.fetchPage(URI.create("https://busy.pk/products/a")))
+                .thenThrow(new PageFetchException("The site answered HTTP 429", 429));
+
+        TrackerRunResponse result = service.runNow();
+
+        assertThat(result.pagesChecked()).isEqualTo(2);
+        assertThat(result.pricesRecorded()).isEqualTo(1);
+        verify(fetcher, never()).fetchPage(URI.create("https://busy.pk/products/b"));
+        verify(automaticObservations, never()).markTracked(eq(5L), any()); // still first in line next time
+    }
+
+    @Test
     void theSixHourlyRunDoesNothingWhenTheTrackerIsSwitchedOff() {
         TrackerConfig on = TestTracker.defaults();
-        TrackerConfig off = new TrackerConfig(false, on.maxProductsPerRun(), on.recentDays(), on.retryAfterHours(),
-                0, on.timeoutSeconds(), on.maxPageKb(), on.userAgent(), on.allowedLocalHosts(), true, 20, true,
+        TrackerConfig off = new TrackerConfig(false, on.maxProductsPerRun(), on.maxPerStorePerRun(), on.recentDays(),
+                on.retryAfterHours(), on.unwatchedEveryHours(), 0, on.timeoutSeconds(), on.maxPageKb(), on.userAgent(), on.allowedLocalHosts(), true, 20, true,
                 on.archiveBaseUrl(), 60, 5);
         ScheduledPriceTrackerService switchedOff = new ScheduledPriceTrackerService(automaticObservations, fetcher,
                 new PageReaders(List.of(new StructuredDataPageReader())), off);
 
         switchedOff.scheduledRun();
 
-        verify(automaticObservations, never()).targetsToTrack(any());
+        verify(automaticObservations, never()).targetsToTrack(any(), anyInt());
     }
 }

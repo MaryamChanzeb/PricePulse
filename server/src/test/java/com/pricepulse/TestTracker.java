@@ -11,7 +11,7 @@ public final class TestTracker {
     }
 
     public static TrackerConfig defaults() {
-        return new TrackerConfig(true, 100, 30, 5, 0, 10, 3072, "PricePulse/1.0 (test)",
+        return new TrackerConfig(true, 100, 3, 60, 5, 20, 0, 10, 3072, "PricePulse/1.0 (test)",
                 List.of("localhost:8080"), true, 20, true, "https://web.archive.org", 60, 5);
     }
 }

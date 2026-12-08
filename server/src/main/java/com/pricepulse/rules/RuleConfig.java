@@ -15,8 +15,8 @@ public record RuleConfig(
         int flagChangePercent,          // FR-13: 60
         int duplicateWindowHours,       // FR-12: 6
         BigDecimal maxPrice,            // FR-10: 10,000,000
-        int minObservations,            // FR-15: 3
-        int minHistoryDays,             // FR-15: 7
+        int archiveBelowPrices,         // fewer prices than this: ask the Internet Archive (3)
+        int minHistoryDays,             // FR-15: 7 (no minimum number of checks)
         int inflatedLookbackDays,       // FR-16: 60
         int inflatedMarginPercent,      // FR-16: 10
         int hikePercent,                // FR-17: 15

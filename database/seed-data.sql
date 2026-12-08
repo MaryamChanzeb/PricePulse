@@ -9,9 +9,9 @@
 -- So cross-store comparison and the early check work immediately:
 --
 --   Sample Store page        What Price Pulse shows
---   speaker-mini.html        Early Tracking 1/3 - discount looks suspicious
+--   speaker-mini.html        Tracking, day 1 - discount looks suspicious
 --                            ("was" Rs 7,999, but Sample Store 2 sells it for Rs 3,099)
---   power-bank-10k.html      Early Tracking 1/3 - discount looks fair so far
+--   power-bank-10k.html      Tracking, day 1 - discount looks fair so far
 --                            (other store's Rs 3,950-3,999 supports "was" Rs 3,999)
 --   desk-lamp.html           Early Tracking, "Cheaper at Sample Store 2: Rs 1,450"
 --   earbuds-pro.html,        Popup > "Other stores" lists Sample Store 2

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +23,15 @@ public interface DiscountVerdictRepository extends JpaRepository<DiscountVerdict
     /** FR-39: rows of [store id, verdict, number of verdicts]. */
     @Query("select p.store.id, v.verdict, count(v) from DiscountVerdict v join v.product p group by p.store.id, v.verdict")
     List<Object[]> countVerdictsPerStore();
+
+    /** Products whose latest verdict is a real one about a claimed discount, made after the given time (sale digest). */
+    @Query("""
+            select v from DiscountVerdict v join fetch v.product join fetch v.observation
+            where v.createdAt > :after and v.claimedDiscountPct is not null
+              and v.verdict <> com.pricepulse.model.Verdict.NOT_ENOUGH_DATA
+              and v.createdAt = (select max(v2.createdAt) from DiscountVerdict v2 where v2.product = v.product)
+            """)
+    List<DiscountVerdict> findLatestSaleVerdictsSince(@Param("after") Instant after);
 
     /** Product search: the latest verdict of each of the given products (one query). */
     @Query("""

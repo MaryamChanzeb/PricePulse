@@ -91,8 +91,8 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 |-------|---------------------|
 | http://localhost:8080/sample-store/ | List of 5 Sample Store products |
 | Open each Sample Store product with the extension logged in | Badge under the price: green Genuine Deal, red Inflated Discount (2 pages), amber Permanent Sale, grey Not enough data yet |
-| A real Daraz product page | "Early Tracking 1/3 checks" on the first visit (no history yet), with a first, low-confidence look at the discount |
-| Sample Store **Bluetooth Speaker Mini** (after `seed-data.sql`) | Orange "Early Tracking": discount looks suspicious, "1 of 3 checks • Day 1 of 7", "Also at Sample Store 2: Rs 3,099" |
+| A real Daraz product page | "Tracking · day 1" on the first visit (no history yet), with a first, low-confidence look at the discount |
+| Sample Store **Bluetooth Speaker Mini** (after `seed-data.sql`) | Orange "Early Tracking": discount looks suspicious, "Tracking · day 1", "Also at Sample Store 2: Rs 3,099" |
 | Sample Store **Power Bank 10000mAh** (after `seed-data.sql`) | Green "Early Tracking": discount looks fair so far |
 | Click **Watch Price & Track** on the badge or in the popup | "Watching - alert at ..." (target 5% below the price); one more alert when the product has enough history |
 | Any other shop's product page: popup > This page > **Turn on for this site** (or **Turn on for all shops**) > Allow | Badge under the price within a few seconds; pages that build the price late are waited for (up to 8 s) |
@@ -166,15 +166,30 @@ works there; pages with no product data (only a visible price) are not read; not
 
 ## How the verdict works
 
-A product gets a real verdict only when it has **at least 3 accepted prices whose first and last are at least
-7 days apart** (`min-observations`, `min-history-days`). The same account visiting the same product again within
-6 hours counts once. Until then the badge shows **Early Tracking** with a low-confidence first look.
+Tracking needs no click. A product is recorded when its card scrolls into view or its page is opened, on sale or not, and
+its history starts with that first price. After that the server re-reads it about once a day (watched products every
+6 hours). There is **no minimum number of checks**. A verdict needs:
+
+- **7 days of history** (`min-history-days`), and
+- for a product on sale, **a price from before the sale**. A product first seen during its sale has nothing to compare with,
+  so it gets a verdict only once such a price is known or after 30 days.
+
+Until then the badge shows "Tracking · day N" with a low-confidence first look. During a sale the badge, the popover, the
+product page and the e-mails show the price before the sale, the raised price (if it rose 15% or more in the 14 days before)
+and the sale price, next to the discount the store claims.
+
+**Price alerts are optional.** Setting a target only adds an alert. A sale on a product you only looked at is reported in one
+e-mail a day at most, with up to 5 products (`SEEN_ALERTS_ENABLED=false` turns this off).
+
+**In the browser** (`extension/tracker.js`): every 3 hours while Chrome is open, the extension copies the newest prices from
+the server. Products seen while logged out are read by the extension itself, up to 15 pages per run, without cookies, only on
+shops you turned on.
 
 With enough history every rule runs; when several match, the first in this list wins:
 
 | Verdict | When |
 |---------|------|
-| Inflated Discount | the crossed-out "was" price is more than 10% above the highest real price of the last 60 days |
+| Inflated Discount | the crossed-out "was" price is more than 10% above the highest real price of the last 60 days, or the sale price is not lower than the price before the sale |
 | Price Hike Before Sale | the price rose by 15% or more in the 14 days before the sale, and the sale price is not lower than before the rise |
 | Permanent Sale | tracked for 30+ days, 5+ prices in the last 30 days, and the sale badge on 80% or more of them |
 | Genuine Deal | none of the above (the answer also says how far the price is below its 30-day median) |

@@ -30,18 +30,27 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     /** Product search by a pasted page address (without "?query" or "#part"). */
     List<Product> findTop20ByUrlStartingWith(String url);
 
+    /** Automatic tracker: watched products of enabled stores not tried since trackedBefore, longest-waiting first. */
+    @Query("""
+            select p.id from Product p
+            where p.store.supported = true and (p.lastTrackedAt is null or p.lastTrackedAt < :trackedBefore)
+              and exists (select w.id from WatchItem w where w.product = p)
+            order by p.lastTrackedAt asc nulls first, p.id asc
+            """)
+    List<Long> findWatchedIdsToTrack(@Param("trackedBefore") Instant trackedBefore, Pageable page);
+
     /**
-     * Automatic tracker: products of enabled stores that someone watches or that a shopper saw recently,
-     * and that the tracker has not tried since trackedBefore. Never tried first, then the longest-waiting.
+     * Automatic tracker: products nobody watches that have a price since seenAfter (a shopper scrolled past them, or the
+     * tracker read them). A new product counts as checked when it was created, so thousands of new products
+     * never push the older ones out of the queue: the longest-waiting product is always next.
      */
     @Query("""
             select p.id from Product p
-            where p.store.supported = true
-              and (p.lastTrackedAt is null or p.lastTrackedAt < :trackedBefore)
-              and (exists (select w.id from WatchItem w where w.product = p)
-                   or exists (select o.id from PriceObservation o where o.product = p and o.observedAt > :seenAfter))
-            order by p.lastTrackedAt asc nulls first, p.id asc
+            where p.store.supported = true and coalesce(p.lastTrackedAt, p.createdAt) < :trackedBefore
+              and not exists (select w.id from WatchItem w where w.product = p)
+              and exists (select o.id from PriceObservation o where o.product = p and o.observedAt > :seenAfter)
+            order by coalesce(p.lastTrackedAt, p.createdAt) asc, p.id asc
             """)
-    List<Long> findIdsToTrack(@Param("seenAfter") Instant seenAfter, @Param("trackedBefore") Instant trackedBefore,
-                              Pageable page);
+    List<Long> findSeenIdsToTrack(@Param("seenAfter") Instant seenAfter, @Param("trackedBefore") Instant trackedBefore,
+                                  Pageable page);
 }

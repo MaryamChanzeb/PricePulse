@@ -12,6 +12,7 @@ import com.pricepulse.rules.Finding;
 import com.pricepulse.rules.PricePoint;
 import com.pricepulse.rules.Prices;
 import com.pricepulse.rules.RuleConfig;
+import com.pricepulse.rules.SaleStory;
 import com.pricepulse.rules.VerdictResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +30,8 @@ import java.util.Optional;
  *  1. Enough data? (FR-15) If not: NOT_ENOUGH_DATA.
  *  2. Real discount against the 30-day median (FR-21).
  *  3. Run EVERY rule in the list (polymorphism: each element is just a DiscountRule) and collect findings.
- *  4. Several findings? Keep the one with the highest priority (FR-20). None? GENUINE (FR-19).
+ *  4. Several findings? Keep the one with the highest priority (FR-20). None? GENUINE (FR-19),
+ *     unless the sale price is not below the price before the sale.
  */
 @Service
 public class DiscountAnalysisService {
@@ -83,17 +85,23 @@ public class DiscountAnalysisService {
     }
 
     /** The pure decision, with no database: easy to test with prepared histories. History is newest first. */
-    public VerdictResult evaluate(List<PricePoint> history, PricePoint snapshot) {
+    public VerdictResult evaluate(List<PricePoint> history, PricePoint observed) {
+        PricePoint snapshot = observed.withClaimFrom(history);
         BigDecimal claimedPct = snapshot.claimedOriginalPrice() == null
                 ? null
                 : Prices.percentBelow(snapshot.claimedOriginalPrice(), snapshot.price());
 
-        // 1. FR-15: at least 3 accepted observations whose first and last are at least 7 days apart
-        if (!hasEnoughData(history)) {
-            String reason = "Not enough price history yet: " + history.size() + " observation(s) over "
-                    + spanInDays(history) + " day(s). Price Pulse needs at least " + config.minObservations()
-                    + " over " + config.minHistoryDays() + " days.";
-            return new VerdictResult(Verdict.NOT_ENOUGH_DATA, reason, null, claimedPct);
+        // 1. FR-15: enough history? There is no minimum number of checks.
+        long days = spanInDays(history);
+        if (days < config.minHistoryDays()) {
+            return new VerdictResult(Verdict.NOT_ENOUGH_DATA, "Tracking automatically: " + history.size()
+                    + " price(s) over " + days + " day(s). The verdict follows after " + config.minHistoryDays()
+                    + " days of history.", null, claimedPct);
+        }
+        if (snapshot.showsDiscount() && days < config.perpetualLookbackDays() && !hasPriceBeforeSale(history, snapshot)) {
+            return new VerdictResult(Verdict.NOT_ENOUGH_DATA, "This product has been on sale since Price Pulse first saw it "
+                    + days + " days ago, so there is no earlier price to compare with yet. Tracking continues automatically.",
+                    null, claimedPct);
         }
 
         // 2. Real discount against the median of the last 30 days
@@ -117,14 +125,32 @@ public class DiscountAnalysisService {
         if (worst != null) {
             return new VerdictResult(worst.verdict(), worst.reason(), realPct, claimedPct);
         }
+        // A claimed discount that is not below the price before the sale is never genuine, also when no rule covers it
+        // (for example a price that went up more than 14 days before the sale).
+        if (claimedPct != null) {
+            Optional<SaleStory> story = SaleStory.of(history, config);
+            if (story.isPresent() && story.get().realPct().signum() <= 0) {
+                return new VerdictResult(Verdict.INFLATED_ORIGINAL, "The store claims " + Prices.percentText(claimedPct)
+                        + " off, but the sale price " + Prices.rs(snapshot.price()) + " is not lower than the price before the sale ("
+                        + Prices.rs(story.get().earlierPrice()) + ").", realPct, claimedPct);
+            }
+        }
         return new VerdictResult(Verdict.GENUINE, genuineReason(realPct, median), realPct, claimedPct);
     }
 
-    private boolean hasEnoughData(List<PricePoint> history) {
-        if (history.size() < config.minObservations()) {
-            return false;
+    /**
+     * Is any price known from before this sale? Without one, a product first seen DURING an honest sale would always look
+     * inflated (its "was" price is above every price we know). After perpetual-lookback-days the rules judge it anyway:
+     * a "was" price that was not charged for a month is not the normal price.
+     */
+    private static boolean hasPriceBeforeSale(List<PricePoint> history, PricePoint snapshot) {
+        for (PricePoint point : history) {
+            if (point.observedAt().isBefore(snapshot.observedAt()) && !point.showsDiscount()
+                    && (point.seenByShopper() || point.price().compareTo(snapshot.price()) != 0)) {
+                return true;
+            }
         }
-        return spanInDays(history) >= config.minHistoryDays();
+        return false;
     }
 
     /** Whole days between the oldest and the newest observation. */

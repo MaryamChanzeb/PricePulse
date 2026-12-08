@@ -11,8 +11,7 @@ import java.util.List;
  * summary of the last 30 days so the card can show the lowest and highest price and a small trend line.
  *
  * lowest30Days / highest30Days / trend30Days: accepted prices of the last 30 days (trend oldest first, at most 30);
- * empty when there is none. priceChecks / daysTracked: how far the product is towards a real verdict
- * ("Early Tracking 2 of 3 checks, day 1 of 7").
+ * empty when there is none. priceChecks / daysTracked: how much history the product has.
  */
 public record WatchItemResponse(
         Long id,

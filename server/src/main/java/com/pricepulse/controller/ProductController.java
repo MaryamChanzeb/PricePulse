@@ -3,6 +3,7 @@ package com.pricepulse.controller;
 import com.pricepulse.dto.ComparisonResponse;
 import com.pricepulse.dto.ProductHistoryResponse;
 import com.pricepulse.dto.ProductSummaryResponse;
+import com.pricepulse.dto.TrackedPriceResponse;
 import com.pricepulse.dto.VerdictResponse;
 import com.pricepulse.service.ProductService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,6 +43,12 @@ public class ProductController {
     @GetMapping("/{id}/compare")
     public List<ComparisonResponse> compare(@PathVariable("id") Long productId) {
         return productService.compare(productId);
+    }
+
+    /** The newest price and verdict of up to 100 products, e.g. ?ids=3,8,12 (the extension's background sync). */
+    @GetMapping("/latest")
+    public List<TrackedPriceResponse> latest(@RequestParam(name = "ids") List<Long> productIds) {
+        return productService.latestPrices(productIds);
     }
 
     /** Search with optional filters, e.g. ?q=speaker&verdict=GENUINE&store=Daraz&sort=lowest */

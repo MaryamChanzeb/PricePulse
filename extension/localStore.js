@@ -3,7 +3,7 @@
 // Every product page and product card the extension reads on a turned-on shop is saved here first, whether or not
 // the shopper is logged in, presses Watch, or the product is on sale. When the product is seen again, its history
 // is shown at once from here, before the server answers. The shared history of all shoppers stays on the server
-// (PostgreSQL on Supabase); nothing in this store is sent anywhere.
+// (PostgreSQL on Supabase); nothing in this store is sent anywhere. tracker.js keeps it up to date in the background.
 //
 // Each account has its own database ("pricepulse-local-<hash of the e-mail>", or "pricepulse-local-guest" while
 // logged out), so two people who use the same browser profile never see each other's history.
@@ -17,6 +17,8 @@ const PPLocal = (() => {
   const MAX_PRODUCTS = 3000;              // oldest products (by last visit) are removed above this
   const MAX_POINTS_PER_PRODUCT = 120;
   const SAME_PRICE_MS = 6 * 3600 * 1000;  // the same price again within 6 hours is one visit, not a new point (as FR-12)
+
+  const SAME_CHECK_MS = 20 * 3600 * 1000; // a background check with the same price: one point a day
 
   let open = { name: null, promise: null };
 
@@ -175,6 +177,69 @@ const PPLocal = (() => {
     await finished(tx);
   }
 
+  // ---------- background tracking (tracker.js) ----------
+  // checkedAt: when the price was last checked without the shopper. It never counts as a visit.
+
+  async function allProducts() {
+    const database = await db();
+    return done(database.transaction('products', 'readonly').objectStore('products').getAll());
+  }
+
+  // Products to read from their own page, longest-waiting first. Logged in: only those the server does not know.
+  async function dueProducts(before, loggedIn) {
+    const waitingSince = (product) => Math.max(product.checkedAt || 0, product.lastSeen || 0);
+    return (await allProducts())
+      .filter((product) => waitingSince(product) < before && !(loggedIn && product.productId))
+      .sort((a, b) => waitingSince(a) - waitingSince(b));
+  }
+
+  async function linkedProducts(limit) {
+    return (await allProducts()).filter((product) => product.productId)
+      .sort((a, b) => (a.checkedAt || 0) - (b.checkedAt || 0)).slice(0, limit);
+  }
+
+  async function markChecked(key) {
+    const database = await db();
+    const tx = database.transaction('products', 'readwrite');
+    const product = await done(tx.objectStore('products').get(key));
+    if (product) {
+      product.checkedAt = Date.now();
+      tx.objectStore('products').put(product);
+    }
+    await finished(tx);
+  }
+
+  // check: { price, was, at, source, verdict }. Saved as a point only when it is newer than the last one and either the
+  // price changed or a day went by. Returns true when a point was added.
+  async function addChecked(key, check) {
+    const database = await db();
+    const tx = database.transaction(['products', 'points'], 'readwrite');
+    const products = tx.objectStore('products');
+    const points = tx.objectStore('points');
+    const product = await done(products.get(key));
+    let added = false;
+    if (product) {
+      product.checkedAt = Date.now();
+      if (check.verdict) {
+        product.verdict = check.verdict;
+      }
+      const last = await lastPoint(points, key);
+      // a check without the browser can miss the crossed-out price: at the same price the sale is still on
+      const was = check.was > check.price ? check.was : (last && last.price === check.price ? last.was : null);
+      const newer = Number.isFinite(check.at) && check.price > 0 && (!last || check.at > last.at);
+      if (newer && (!last || last.price !== check.price || last.was !== was || check.at - last.at >= SAME_CHECK_MS)) {
+        points.add({ key: key, price: check.price, was: was, at: check.at, source: check.source });
+        product.lastPrice = check.price;
+        product.lastWas = was;
+        await trimPoints(points, key);
+        added = true;
+      }
+      products.put(product);
+    }
+    await finished(tx);
+    return added;
+  }
+
   async function pointsOf(database, key) {
     const tx = database.transaction('points', 'readonly');
     const range = IDBKeyRange.bound([key, 0], [key, Number.MAX_SAFE_INTEGER]);
@@ -268,5 +333,7 @@ const PPLocal = (() => {
     await finished(tx);
   }
 
-  return { keyOf: keyOf, record: record, link: link, history: history, summaries: summaries, stats: stats };
+  return {
+    dueProducts: dueProducts, linkedProducts: linkedProducts, markChecked: markChecked, addChecked: addChecked,
+    keyOf: keyOf, record: record, link: link, history: history, summaries: summaries, stats: stats };
 })();

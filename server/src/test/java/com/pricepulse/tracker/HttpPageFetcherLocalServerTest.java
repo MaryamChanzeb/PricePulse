@@ -51,7 +51,7 @@ class HttpPageFetcherLocalServerTest {
         server.start();
         String authority = "localhost:" + server.getAddress().getPort();
         base = "http://" + authority;
-        fetcher = new HttpPageFetcher(new TrackerConfig(true, 100, 30, 5, 0, 5, 2, "PricePulse/1.0 (test)",
+        fetcher = new HttpPageFetcher(new TrackerConfig(true, 100, 100, 60, 5, 20, 0, 5, 2, "PricePulse/1.0 (test)",
                 List.of(authority), true, 20, true, "https://web.archive.org", 60, 5)); // 2 KB size limit
     }
 

@@ -16,14 +16,16 @@ import org.springframework.stereotype.Service;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * The automatic price tracker: every 6 hours (pricepulse.tracker.interval) the server reads the page of every
- * watched or recently seen product again and records the price, so the history grows - and watch alerts fire -
- * even when no shopper visits the page.
+ * The automatic price tracker: every 6 hours (pricepulse.tracker.interval) the server reads product pages
+ * again and records the price, so the history grows - and alerts fire - even when no shopper visits the page.
+ * Nobody has to press Watch: every product a shopper scrolled past is read about once a day, a watched one every run.
  *
  * Polite and safe: at most maxProductsPerRun pages per run, a pause between pages, robots.txt obeyed, private
  * addresses refused (HttpPageFetcher). A page that cannot be read is noted and skipped; the run carries on.
@@ -33,6 +35,7 @@ public class ScheduledPriceTrackerService {
 
     private static final Logger log = LoggerFactory.getLogger(ScheduledPriceTrackerService.class);
     private static final int MAX_PROBLEMS = 20;
+    static final int MAX_MANUAL_RUN = 100;
 
     private final AutomaticObservationService automaticObservations;
     private final PageFetcher fetcher;
@@ -55,25 +58,30 @@ public class ScheduledPriceTrackerService {
         if (!config.enabled()) {
             return;
         }
-        TrackerRunResponse result = runNow();
+        TrackerRunResponse result = run(config.maxProductsPerRun());
         log.info("Price tracker: {} pages checked, {} prices recorded, {} held for review, {} unchanged, "
                         + "{} not readable, {} failed", result.pagesChecked(), result.pricesRecorded(),
                 result.pricesFlagged(), result.unchanged(), result.notReadable(), result.failed());
     }
 
-    /** One run now (also used by the admin's "run now"). Only one run at a time. */
+    /** The admin's "Check prices now": a shorter run, because the admin waits for the answer. */
     public TrackerRunResponse runNow() {
+        return run(Math.min(MAX_MANUAL_RUN, config.maxProductsPerRun()));
+    }
+
+    /** Only one run at a time. */
+    private TrackerRunResponse run(int limit) {
         if (!running.compareAndSet(false, true)) {
             return TrackerRunResponse.alreadyRunning();
         }
         try {
-            return trackAll();
+            return trackAll(limit);
         } finally {
             running.set(false);
         }
     }
 
-    private TrackerRunResponse trackAll() {
+    private TrackerRunResponse trackAll(int limit) {
         int checked = 0;
         int recorded = 0;
         int flagged = 0;
@@ -82,8 +90,13 @@ public class ScheduledPriceTrackerService {
         int failed = 0;
         List<String> problems = new ArrayList<>();
 
-        List<TrackTarget> targets = automaticObservations.targetsToTrack(Instant.now());
+        List<TrackTarget> targets = automaticObservations.targetsToTrack(Instant.now(), limit);
+        Set<String> busyShops = new HashSet<>(); // answered "too many requests": left alone until the next run
         for (TrackTarget target : targets) {
+            String shop = shopOf(target.url());
+            if (busyShops.contains(shop)) {
+                continue;
+            }
             if (checked > 0) {
                 pause();
             }
@@ -112,6 +125,9 @@ public class ScheduledPriceTrackerService {
                 automaticObservations.markTracked(target.productId(), Instant.now());
                 failed++;
                 note(problems, target, blocked.getMessage());
+                if (blocked instanceof PageFetchException answer && (answer.getStatus() == 429 || answer.getStatus() == 503)) {
+                    busyShops.add(shop);
+                }
             } catch (RuntimeException unexpected) {
                 failed++;
                 note(problems, target, "unexpected error");
@@ -119,6 +135,10 @@ public class ScheduledPriceTrackerService {
             }
         }
         return new TrackerRunResponse(true, checked, recorded, flagged, unchanged, notReadable, failed, problems);
+    }
+
+    private static String shopOf(String url) {
+        return url.replaceFirst("^(https?://[^/]+).*$", "$1");
     }
 
     private void pause() {

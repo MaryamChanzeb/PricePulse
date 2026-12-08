@@ -24,8 +24,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -76,20 +79,41 @@ public class AutomaticObservationService {
 
     // ---------- scheduled tracker ----------
 
-    /** Watched or recently seen products of enabled stores, not tried in the last retryAfterHours. */
+    /**
+     * The pages to read in one run. Watched products first (every run), then every product shoppers have seen
+     * (about once a day, longest-waiting first): nobody has to press Watch. At most maxPerStorePerRun pages of one
+     * shop, and the shops take turns, so no shop gets many requests in a row.
+     */
     @Transactional(readOnly = true)
-    public List<TrackTarget> targetsToTrack(Instant now) {
-        List<Long> ids = productRepository.findIdsToTrack(now.minus(Duration.ofDays(tracker.recentDays())),
-                now.minus(Duration.ofHours(tracker.retryAfterHours())), PageRequest.of(0, tracker.maxProductsPerRun()));
+    public List<TrackTarget> targetsToTrack(Instant now, int limit) {
+        PageRequest candidates = PageRequest.of(0, limit * 3); // more than needed: one shop may fill the first ones
+        List<Long> ids = new ArrayList<>(productRepository.findWatchedIdsToTrack(
+                now.minus(Duration.ofHours(tracker.retryAfterHours())), candidates));
+        ids.addAll(productRepository.findSeenIdsToTrack(now.minus(Duration.ofDays(tracker.recentDays())),
+                now.minus(Duration.ofHours(tracker.unwatchedEveryHours())), candidates));
         Map<Long, Product> byId = new HashMap<>();
         for (Product product : productRepository.findAllById(ids)) {
             byId.put(product.getId(), product);
         }
-        List<TrackTarget> targets = new ArrayList<>();
-        for (Long id : ids) { // keep the query's order: never tried first
+        Map<Long, Deque<TrackTarget>> perStore = new LinkedHashMap<>();
+        int chosen = 0;
+        for (Long id : ids) { // keep the order of the two queries
             Product product = byId.get(id);
-            if (product != null) {
-                targets.add(new TrackTarget(id, product.getUrl(), product.getStoreSku(), product.getTitle()));
+            if (product == null || chosen == limit) {
+                continue;
+            }
+            Deque<TrackTarget> ofStore = perStore.computeIfAbsent(product.getStore().getId(), store -> new ArrayDeque<>());
+            if (ofStore.size() < tracker.maxPerStorePerRun()) {
+                ofStore.add(new TrackTarget(id, product.getUrl(), product.getStoreSku(), product.getTitle()));
+                chosen++;
+            }
+        }
+        List<TrackTarget> targets = new ArrayList<>();
+        while (targets.size() < chosen) {
+            for (Deque<TrackTarget> ofStore : perStore.values()) {
+                if (!ofStore.isEmpty()) {
+                    targets.add(ofStore.poll());
+                }
             }
         }
         return targets;
@@ -143,8 +167,8 @@ public class AutomaticObservationService {
     // ---------- Internet Archive ----------
 
     /**
-     * Should the Internet Archive be asked about this product? Only while it has fewer than 3 accepted prices
-     * (FR-15), and automatically only once per product. force = an admin asked: ask again.
+     * Should the Internet Archive be asked about this product? Only while it has fewer than 3 accepted prices,
+     * and automatically only once per product. force = an admin asked: ask again.
      * Marks the product as checked, so two visits at the same moment do not both ask.
      */
     @Transactional
@@ -152,7 +176,7 @@ public class AutomaticObservationService {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ProductNotFoundException("Product not found"));
         long accepted = observationRepository.countByProductAndStatus(product, ObservationStatus.ACCEPTED);
-        if (!force && (product.isArchiveChecked() || accepted >= rules.minObservations())) {
+        if (!force && (product.isArchiveChecked() || accepted >= rules.archiveBelowPrices())) {
             return Optional.empty();
         }
         product.markArchiveChecked(now);

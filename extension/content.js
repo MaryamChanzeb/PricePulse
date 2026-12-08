@@ -32,7 +32,7 @@
     PRICE_HIKE_BEFORE_SALE: { label: 'Inflated Discount', pill: '#FEE2E2', pillText: '#991B1B', accent: '#DC2626' },
     PERPETUAL_SALE:         { label: 'Permanent Sale',    pill: '#FEF3C7', pillText: '#92400E', accent: '#F59E0B' },
     NOT_ENOUGH_DATA:        { label: 'Tracking',          pill: '#CCFBF1', pillText: '#115E59', accent: '#0F766E' },
-    // Cold start (fewer than 3 checks or 7 days): an early, LOW-confidence look at the discount
+    // No verdict yet (short history): an early, LOW-confidence look at the discount
     EARLY_SUSPICIOUS:       { label: 'Early Tracking',    pill: '#FFEDD5', pillText: '#9A3412', accent: '#EA580C' },
     EARLY_FAIR:             { label: 'Early Tracking',    pill: '#CCFBF1', pillText: '#115E59', accent: '#0F766E' },
     EARLY_NEUTRAL:          { label: 'Early Tracking',    pill: '#FEF3C7', pillText: '#92400E', accent: '#F59E0B' },
@@ -296,7 +296,7 @@
     NO_DISCOUNT_CLAIMED: { style: 'EARLY_NEUTRAL',    words: 'No discount claimed · Tracking price' }
   };
 
-  // Cold start: a new product gets progress, an early LOW-confidence check, other stores and a one-click watch.
+  // No verdict yet: tracking runs by itself; an early LOW-confidence check and other stores are shown meanwhile.
   function showEarlyTracking(adapter, early, page) {
     const info = EARLY_WORDS[early.assessment] || EARLY_WORDS.NO_DISCOUNT_CLAIMED;
     const lines = [{ text: info.words, hint: [early.progress, early.reason].filter(Boolean).join(' - ') }];
@@ -309,22 +309,26 @@
       }
       lines.push(text);
     }
-    const pill = 'Early Tracking · ' + early.checks + '/' + early.checksNeeded;
-    showBadge(adapter, info.style, pill, lines, {
-      label: 'Watch Price & Track',
+    const pill = 'Tracking · day ' + early.day;
+    showBadge(adapter, info.style, pill, lines, priceAlert(page), historyOf(page));
+  }
+
+  // Optional: an alert at a target price. The product is tracked with or without it.
+  function priceAlert(page) {
+    return {
+      label: 'Set price alert',
       run: async (button) => {
         button.disabled = true;
         button.textContent = 'Adding...';
         const reply = await sendToBackground({ type: 'WATCH_TRACK', productId: page.productId, price: page.price });
         if (reply.ok) {
-          button.textContent = 'Watching · alert at ' + money('PKR', reply.data.targetPrice);
-          button.title = 'You also get an alert when the price history is ready.';
+          button.textContent = 'Alert set at ' + money('PKR', reply.data.targetPrice);
         } else {
           button.textContent = reply.message || 'Could not add to the watchlist';
           button.disabled = /already/i.test(reply.message || ''); // "Already in your watchlist": nothing to retry
         }
       }
-    }, historyOf(page));
+    };
   }
 
   function historyOf(page) {
@@ -358,10 +362,27 @@
     } else if (real !== null) {
       numbers = 'Real discount ~' + real;
     }
+    const story = verdict.saleStory;
+    if (verdict.verdict === 'GENUINE' && claimed === null && !story && !(Number(verdict.realDiscountPct) > 0)) {
+      showBadge(adapter, 'INFO', 'No sale', ['No discount claimed · Tracking price'], priceAlert(page), historyOf(page));
+      return;
+    }
+    if (story) {
+      // earlier price -> raised price -> sale price, and the discount against the price before the sale
+      const worth = Math.round(Number(story.realPct));
+      const steps = [story.earlierPrice, story.peakPrice, story.salePrice].filter((price) => price !== null && price !== undefined);
+      const claim = claimed !== null ? 'Claimed ' + claimed + ' off · ' : '';
+      showBadge(adapter, style, BADGE_STYLES[style].label, [
+        { text: claim + (worth > 0 ? 'Really ' + worth + '% cheaper' : worth < 0 ? 'Really ' + -worth + '% more expensive' : 'Really no cheaper'),
+          hint: verdict.reason },
+        { text: steps.map((price) => money(page.currency, price)).join(' → '), hint: story.summary }
+      ], priceAlert(page), historyOf(page));
+      return;
+    }
     const lines = numbers
       ? [{ text: numbers, hint: 'Real discount is measured against the 30-day median price. ' + (verdict.reason || '') }]
       : [verdict.reason];
-    showBadge(adapter, style, BADGE_STYLES[style].label, lines, null, historyOf(page));
+    showBadge(adapter, style, BADGE_STYLES[style].label, lines, priceAlert(page), historyOf(page));
   }
 
   // A new product: the server looks for older prices in the Internet Archive in the background. Ask once more a
@@ -443,6 +464,8 @@
         if (reply.data.verdict.verdict === 'NOT_ENOUGH_DATA' && !reply.data.duplicate) {
           recheckLater(adapter, reading.data, startUrl);
         }
+      } else if (reply.error === 'auth' && known.ok && known.data) {
+        showKnownHistory(adapter, known.data, pageOf(reading.data, null), 'Log in (toolbar icon) for the verdict');
       } else if (reply.error === 'auth') {
         showBadge(adapter, 'INFO', 'Logged out', ['Log in (toolbar icon) to check this price']); // FR-09
       } else if (reply.error === 'invalid') {

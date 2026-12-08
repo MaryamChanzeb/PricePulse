@@ -5,6 +5,7 @@ import com.pricepulse.model.PriceObservation;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 /**
  * The part of an observation the rules need. The rules work on these small read-only records instead of
@@ -27,6 +28,29 @@ public record PricePoint(BigDecimal price, BigDecimal claimedOriginalPrice, bool
     /** True when the page showed a sale: a crossed-out price or a discount badge. */
     public boolean showsDiscount() {
         return claimedOriginalPrice != null || discountBadgeShown;
+    }
+
+    /**
+     * The server can miss a crossed-out price (bug B14). When it reads the same price a shopper saw on sale, the sale is
+     * still on, so this point takes over that "was" price; otherwise every background check would "end" the sale.
+     * @param history newest first
+     */
+    public PricePoint withClaimFrom(List<PricePoint> history) {
+        if (seenByShopper || showsDiscount()) {
+            return this;
+        }
+        for (PricePoint point : history) {
+            if (point.observedAt().isAfter(observedAt)) {
+                continue;
+            }
+            if (point.price().compareTo(price) != 0 || point.isRegularPrice()) {
+                return this;
+            }
+            if (point.showsDiscount()) {
+                return new PricePoint(price, point.claimedOriginalPrice(), point.discountBadgeShown(), observedAt, false);
+            }
+        }
+        return this;
     }
 
     /**

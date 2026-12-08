@@ -6,8 +6,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Cold start: a first look at the claimed discount while a product has fewer than 3 checks or less than 7 days of
- * history (FR-15), so the shopper still gets some help on a new product. The result is always LOW confidence and is
+ * Cold start: a first look at the claimed discount while a product has less than 7 days of history, or no
+ * price from before its sale (FR-15), so the shopper still gets some help on a new product. The result is always LOW confidence and is
  * never saved as a verdict; the real rules (DiscountRule) take over once there is enough history.
  *
  * It uses what is already known, in this order (the first warning wins):

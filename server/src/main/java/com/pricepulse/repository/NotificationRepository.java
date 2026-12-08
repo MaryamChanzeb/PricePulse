@@ -5,6 +5,7 @@ import com.pricepulse.model.Product;
 import com.pricepulse.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,6 +21,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     /** A notification only its owner may mark as read (FR-32). */
     Optional<Notification> findByIdAndUser(Long id, User user);
+
+    /** Did this user get a notification that starts with these words after the given time? (one sale digest a day) */
+    boolean existsByUserAndMessageStartingWithAndCreatedAtAfter(User user, String start, Instant after);
 
     /** The newest verdict notification of a user about a product (no repeated verdict e-mails). */
     Optional<Notification> findFirstByUserAndProductAndMessageContainingOrderByCreatedAtDesc(User user, Product product,

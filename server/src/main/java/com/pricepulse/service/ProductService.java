@@ -4,6 +4,7 @@ import com.pricepulse.dto.ComparisonResponse;
 import com.pricepulse.dto.EarlyTrackingResponse;
 import com.pricepulse.dto.ProductHistoryResponse;
 import com.pricepulse.dto.ProductSummaryResponse;
+import com.pricepulse.dto.TrackedPriceResponse;
 import com.pricepulse.dto.VerdictResponse;
 import com.pricepulse.exception.ProductNotFoundException;
 import com.pricepulse.exception.ValidationException;
@@ -20,6 +21,7 @@ import com.pricepulse.rules.EarlyDiscountCheck;
 import com.pricepulse.rules.EarlyFinding;
 import com.pricepulse.rules.PricePoint;
 import com.pricepulse.rules.RuleConfig;
+import com.pricepulse.rules.SaleStory;
 import com.pricepulse.rules.VerdictConfidence;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,7 +80,7 @@ public class ProductService {
 
     /**
      * Everything the popup and the product page show under a verdict: the cold-start details (NOT_ENOUGH_DATA only)
-     * and the confidence (HIGH / MEDIUM / EARLY, VerdictConfidence).
+     * the confidence (HIGH / MEDIUM / EARLY, VerdictConfidence) and the price before the current sale (SaleStory).
      */
     @Transactional
     public VerdictResponse withDetails(VerdictResponse verdict, Product product) {
@@ -99,7 +101,8 @@ public class ProductService {
         }
         ConfidenceFinding finding = confidence.assess(verdict.verdict(), accepted.size(), historyDays, current,
                 verdict.claimedDiscountPct(), otherPrices);
-        return detailed.withConfidence(finding);
+        List<PricePoint> history = accepted.stream().map(PricePoint::from).toList();
+        return detailed.withConfidence(finding).withSaleStory(SaleStory.of(history, config).orElse(null));
     }
 
     /**
@@ -131,14 +134,12 @@ public class ProductService {
 
         Instant oldest = accepted.get(accepted.size() - 1).getObservedAt();
         long daysSinceFirst = Math.max(0, Duration.between(oldest, Instant.now()).toDays());
-        int checksNeeded = config.minObservations();
-        int daysNeeded = config.minHistoryDays();
-        int checks = Math.min(accepted.size(), checksNeeded);
-        int day = (int) Math.min(daysSinceFirst + 1, daysNeeded);
-        String progress = checks + " of " + checksNeeded + " checks • Day " + day + " of " + daysNeeded;
+        long day = daysSinceFirst + 1;
+        int checks = accepted.size();
+        String progress = "Day " + day + " • " + checks + (checks == 1 ? " price" : " prices");
 
-        return verdict.withEarlyTracking(new EarlyTrackingResponse("LOW", checks, checksNeeded, day, daysNeeded,
-                progress, finding.assessment(), finding.reason(), others.size(), others.isEmpty() ? null : others.get(0)));
+        return verdict.withEarlyTracking(new EarlyTrackingResponse("LOW", checks, day, progress,
+                finding.assessment(), finding.reason(), others.size(), others.isEmpty() ? null : others.get(0)));
     }
 
     /** GET /api/products/{id}/history?days=30 or 90 (FR-34: accepted observations only). */
@@ -273,6 +274,30 @@ public class ProductService {
         }
         result.sort(searchOrder(sort));
         return result.size() > MAX_SEARCH_RESULTS ? result.subList(0, MAX_SEARCH_RESULTS) : result;
+    }
+
+    /** The most products one background sync may ask for. */
+    static final int MAX_TRACKED_IDS = 100;
+
+    /**
+     * GET /api/products/latest: the newest accepted price and verdict of each product. The extension asks from time to
+     * time, so this browser's own history also grows while the shopper is away. Unknown products are left out.
+     */
+    public List<TrackedPriceResponse> latestPrices(List<Long> productIds) {
+        if (productIds.isEmpty() || productIds.size() > MAX_TRACKED_IDS) {
+            throw new ValidationException("Ask for 1 to " + MAX_TRACKED_IDS + " products");
+        }
+        Map<Long, Verdict> verdicts = new HashMap<>();
+        for (DiscountVerdict each : verdictRepository.findLatestForProducts(productIds)) {
+            verdicts.put(each.getProduct().getId(), each.getVerdict());
+        }
+        List<TrackedPriceResponse> result = new ArrayList<>();
+        for (PriceObservation each : observationRepository.findLatestForProducts(productIds, ObservationStatus.ACCEPTED)) {
+            Long id = each.getProduct().getId();
+            result.add(new TrackedPriceResponse(id, each.getPrice(), each.getClaimedOriginalPrice(), each.getObservedAt(),
+                    verdicts.getOrDefault(id, Verdict.NOT_ENOUGH_DATA)));
+        }
+        return result;
     }
 
     static boolean matchesVerdictFilter(Verdict verdict, String filter) {

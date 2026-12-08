@@ -24,10 +24,16 @@ Log in first and send the token with every call: `Authorization: Bearer <token>`
 | Method | Path | What it does |
 |--------|------|--------------|
 | POST | `/api/observations` | Records the price the extension read (`url, sku, title, imageUrl, price, claimedOriginalPrice, discountBadgeShown, currency`). Price must be > 0; a change of more than 60% is held for the admin (FLAGGED). Answers with the verdict |
-| GET | `/api/products/{id}/verdict` | Latest verdict with `reason`, `realDiscountPct`, `claimedDiscountPct`, `earlyTracking` (only while there is not enough history) and `confidence` |
+| POST | `/api/observations/cards` | Records up to 40 product cards of one shop page (`pageUrl`, `cards`); one request per second. Answers with each card's product id and verdict |
+| GET | `/api/products/{id}/verdict` | Latest verdict with `reason`, `realDiscountPct`, `claimedDiscountPct`, `earlyTracking` (`checks`, `day`, `progress`; only while there is no verdict), `confidence` and `saleStory` |
+| GET | `/api/products/latest?ids=3,8` | Newest accepted price and verdict of up to 100 products (the extension's background sync) |
 | GET | `/api/products/{id}/history?days=30\|90` | Accepted prices oldest first (for the chart), accepted and flagged counts, last seen |
 | GET | `/api/products/{id}/compare` | The same product at other stores (title words at least 50% shared), cheapest first, at most 5 |
 | GET | `/api/products/search?q=&store=&verdict=&sort=` | Tracked products with their latest price and verdict. `q`: title words (2+ letters) or a pasted page address; `store`: store name; `verdict`: `GENUINE`, `INFLATED`, `PERPETUAL` or `EARLY`; `sort`: `newest` (default), `lowest`, `highest`. At most 60 results |
+
+`saleStory` (null when no sale is on or no earlier price is known) = `{earlierPrice, earlierAt, peakPrice, peakAt, salePrice, saleSince,
+claimedPrice, claimedPct, realPct, summary}`. `peakPrice` is null when the price was not raised before the sale; `realPct` is
+measured against `earlierPrice` and is negative when the sale price is higher.
 
 `confidence` = `{"level": "HIGH" | "MEDIUM" | "EARLY", "signals": ["Long history: 50 days of prices.", ...]}`.
 Points: 30+ days of history = 2 (7+ days = 1), 5+ price checks = 1, other stores agree = 1 (disagree = -1),

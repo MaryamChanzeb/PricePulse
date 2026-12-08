@@ -89,20 +89,20 @@ class ProductEarlyTrackingTest {
     }
 
     @Test
-    void firstVisitShowsOneOfThreeChecksOnDayOneAndJudgesTheClaim() {
+    void historyStartsWithTheFirstPriceAndTheClaimIsJudgedAtOnce() {
         speakerHistory.add(seen(speaker, "2999", "7999", 0));
 
         EarlyTrackingResponse early = service.withEarlyTracking(notEnoughData(), speaker).earlyTracking();
 
         assertThat(early.confidence()).isEqualTo("LOW");
-        assertThat(early.progress()).isEqualTo("1 of 3 checks • Day 1 of 7");
+        assertThat(early.progress()).isEqualTo("Day 1 • 1 price");
         assertThat(early.assessment()).isEqualTo(EarlyAssessment.LOOKS_SUSPICIOUS);
         assertThat(early.otherStoreCount()).isZero();
         assertThat(early.cheapestElsewhere()).isNull();
     }
 
     @Test
-    void progressCountsChecksAndDaysButNeverPastTheTarget() {
+    void progressCountsDaysAndPricesWithoutATargetToReach() {
         speakerHistory.add(seen(speaker, "3100", null, 0));
         speakerHistory.add(seen(speaker, "3100", null, 3));
         speakerHistory.add(seen(speaker, "3100", null, 4));
@@ -110,7 +110,7 @@ class ProductEarlyTrackingTest {
 
         EarlyTrackingResponse early = service.withEarlyTracking(notEnoughData(), speaker).earlyTracking();
 
-        assertThat(early.progress()).isEqualTo("3 of 3 checks • Day 6 of 7");
+        assertThat(early.progress()).isEqualTo("Day 6 • 4 prices");
         assertThat(early.assessment()).isEqualTo(EarlyAssessment.NO_DISCOUNT_CLAIMED);
     }
 

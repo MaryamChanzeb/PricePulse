@@ -5,8 +5,8 @@
 //    pages) and the smallest block around it that shows a price and no other product.
 // 2. Read the card's price and crossed-out price. A card with two different prices (a range, "from ...") is skipped:
 //    never send a guess.
-// 3. Send the cards to background.js in batches: saved in this browser, and recorded on the server when logged in,
-//    without pressing Watch and whether or not the product is on sale.
+// 3. When a card is scrolled into view, send it to background.js (in batches): saved in this browser, and recorded on
+//    the server when logged in, without pressing Watch and whether or not the product is on sale.
 // 4. Put a small "Price Pulse" badge in the card's corner; clicking it opens the history popover.
 //
 // Work is done in idle time in small slices, and new cards (infinite scroll) are picked up after the page settles,
@@ -15,9 +15,10 @@
 const PricePulseCards = (() => {
   'use strict';
 
-  const MAX_CARDS_PER_PAGE = 300;
+  const MAX_CARDS_PER_PAGE = 1000;
   const BATCH_SIZE = 40;              // the server takes at most 40 cards per request
-  const PAUSE_BETWEEN_BATCHES_MS = 1200;
+  const PAUSE_BETWEEN_BATCHES_MS = 1200; // the server takes one batch per second
+  const COLLECT_MS = 400;             // cards that scroll into view together travel together
   const SCAN_AFTER_CHANGE_MS = 900;   // the page stopped changing for this long: look for new cards
   const SLICE_MS = 8;                 // idle-time work per slice
   const MAX_CARD_TEXT = 700;          // a block with more text than this is more than one product card
@@ -39,8 +40,11 @@ const PricePulseCards = (() => {
   const handled = new Set();          // card links already read on this page
   const badges = new Map();           // link -> [{ host, setState }] (colour variants show the same product twice)
   const known = new Map();            // link -> the answer for that product, for cards found later
+  const recorded = new Set();         // links already queued or sent
   const queue = [];
   let sending = false;
+  let viewObserver = null;
+  const waiting = new Map();          // card element -> what was read, until the card scrolls into view
   let scanTimer = null;
   let observer = null;
 
@@ -244,7 +248,6 @@ const PricePulseCards = (() => {
     const anchors = Array.from(document.querySelectorAll('a[href]'));
     const own = thisPage();
     let index = 0;
-    const found = [];
     const step = (deadline) => {
       const started = performance.now();
       try {
@@ -265,8 +268,11 @@ const PricePulseCards = (() => {
             addBadge(card, read);
             if (!handled.has(link.url)) { // colour variants: one card each, one product to record
               handled.add(link.url);
-              found.push(read);
-            } else if (known.has(link.url)) {
+            }
+            if (!known.has(link.url)) {
+              waiting.set(card, read);
+              viewObserver.observe(card);
+            } else {
               const answer = known.get(link.url);
               badges.get(link.url).forEach((badge) => badge.setState(answer.result, answer.loggedIn));
             }
@@ -277,12 +283,27 @@ const PricePulseCards = (() => {
       }
       if (index < anchors.length && handled.size < MAX_CARDS_PER_PAGE) {
         idle(step);
-      } else if (found.length > 0) {
-        queue.push(...found);
-        sendQueued();
       }
     };
     idle(step);
+  }
+
+  // A card came into view: record its product once.
+  function onView(entries) {
+    for (const entry of entries) {
+      const read = entry.isIntersecting ? waiting.get(entry.target) : null;
+      if (read) {
+        viewObserver.unobserve(entry.target);
+        waiting.delete(entry.target);
+        if (!recorded.has(read.url)) { // a colour variant of the same product may already be recorded
+          recorded.add(read.url);
+          queue.push(read);
+        }
+      }
+    }
+    if (queue.length > 0) {
+      sendQueued();
+    }
   }
 
   function scanSoon() {
@@ -296,6 +317,7 @@ const PricePulseCards = (() => {
     }
     sending = true;
     try {
+      await new Promise((resolve) => setTimeout(resolve, COLLECT_MS));
       while (queue.length > 0) {
         const batch = queue.splice(0, BATCH_SIZE);
         const reply = await send({ type: 'RECORD_CARDS', pageUrl: window.location.origin + window.location.pathname,
@@ -306,9 +328,7 @@ const PricePulseCards = (() => {
           known.set(card.url, { result: result, loggedIn: loggedIn });
           (badges.get(card.url) || []).forEach((badge) => badge.setState(result, loggedIn));
         }
-        if (queue.length > 0) {
-          await new Promise((resolve) => setTimeout(resolve, PAUSE_BETWEEN_BATCHES_MS));
-        }
+        await new Promise((resolve) => setTimeout(resolve, PAUSE_BETWEEN_BATCHES_MS));
       }
     } finally {
       sending = false;
@@ -427,7 +447,9 @@ const PricePulseCards = (() => {
       host: badgeHost,
       setState(result, loggedIn) {
         productId = result && result.productId ? result.productId : productId;
-        const words = result && result.verdict ? VERDICT_WORDS[result.verdict] : null;
+        // "Genuine" is about a discount: a card without one is simply tracked
+        const noSale = result && result.verdict === 'GENUINE' && !read.was;
+        const words = result && result.verdict && !noSale ? VERDICT_WORDS[result.verdict] : null;
         if (words) {
           dot.style.background = words.dot;
           dot.classList.add('on');
@@ -522,6 +544,28 @@ const PricePulseCards = (() => {
     return node;
   }
 
+  // "Before Rs 5,000 -> Raised to Rs 6,500 -> Sale Rs 5,200", and what the discount is really worth.
+  function saleSteps(story, currency) {
+    const wrap = element('div', 'story');
+    const steps = element('div', 'steps');
+    const step = (label, price, at, css) => {
+      const cell = element('div', 'step ' + css);
+      cell.append(element('small', null, label), element('b', null, money(currency, price)),
+        element('small', null, new Date(at).toLocaleDateString('en-PK', { day: 'numeric', month: 'short' })));
+      steps.appendChild(cell);
+    };
+    step('Before', story.earlierPrice, story.earlierAt, '');
+    if (story.peakPrice) {
+      step('Raised to', story.peakPrice, story.peakAt, 'up');
+    }
+    step('Sale', story.salePrice, story.saleSince, 'now-step');
+    const real = Math.round(Number(story.realPct));
+    const claim = story.claimedPct === null || story.claimedPct === undefined ? '' : 'Claims ' + Math.round(Number(story.claimedPct)) + '% off · ';
+    wrap.append(steps, element('span', 'worth', claim + (real > 0 ? 'really ' + real + '% cheaper'
+      : real < 0 ? 'really ' + -real + '% more expensive' : 'really no cheaper')));
+    return wrap;
+  }
+
   const POPOVER_CSS =
     '.box{all:initial;box-sizing:border-box;display:block;width:320px;max-height:min(520px,calc(100vh - 24px));overflow:auto;' +
     'background:#FFFFFF;color:#1B2B2A;border:1px solid #CFE3DF;border-radius:14px;box-shadow:0 12px 32px rgba(15,92,84,.22);' +
@@ -537,6 +581,10 @@ const PricePulseCards = (() => {
     '.now{display:flex;align-items:baseline;gap:8px;margin-top:10px;flex-wrap:wrap}' +
     '.price{font-size:22px;font-weight:700;color:#0F5C54}.was{color:#7A8A88;text-decoration:line-through}' +
     '.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;margin-left:auto}' +
+    '.story{display:block;margin-top:10px;padding:8px;border-radius:10px;background:#FFFBEB;border:1px solid #FDE68A}' +
+    '.steps{display:flex;gap:6px}.step{flex:1;min-width:0;background:#FFFFFF;border-radius:8px;padding:5px 7px;border-top:3px solid #136F63}' +
+    '.step.up{border-top-color:#DC2626}.step.now-step{border-top-color:#D97706}.step b{display:block;font-size:13px}' +
+    '.step small{display:block;color:#5B6B69;font-size:10.5px}.worth{display:block;margin-top:6px;font-size:12px;font-weight:600;color:#78350F}' +
     '.spark{display:block;width:100%;height:56px;margin:10px 0 4px;background:#F7FBFA;border-radius:8px}' +
     '.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}' +
     '.stat{background:#F2F8F7;border-radius:8px;padding:6px 8px}.stat b{display:block;font-size:13px;color:#1B2B2A}' +
@@ -553,7 +601,7 @@ const PricePulseCards = (() => {
   const CHIPS = {
     GENUINE: ['Genuine Deal', '#DCFCE7', '#166534'], INFLATED_ORIGINAL: ['Inflated Discount', '#FEE2E2', '#991B1B'],
     PRICE_HIKE_BEFORE_SALE: ['Inflated Discount', '#FEE2E2', '#991B1B'], PERPETUAL_SALE: ['Permanent Sale', '#FEF3C7', '#92400E'],
-    NOT_ENOUGH_DATA: ['Early Tracking', '#F3F4F6', '#374151']
+    NOT_ENOUGH_DATA: ['Tracking', '#F3F4F6', '#374151']
   };
 
   function place(anchor) {
@@ -616,13 +664,19 @@ const PricePulseCards = (() => {
         now.appendChild(element('span', 'was', money(currency, was)));
       }
       const verdict = (server && server.verdict && server.verdict.verdict) || (summary && summary.verdict);
-      if (verdict && CHIPS[verdict]) {
+      const onSale = was && Number(was) > Number(price);
+      if (verdict && CHIPS[verdict] && !(verdict === 'GENUINE' && !onSale)) {
         const chip = element('span', 'chip', CHIPS[verdict][0]);
         chip.style.background = CHIPS[verdict][1];
         chip.style.color = CHIPS[verdict][2];
         now.appendChild(chip);
       }
       box.appendChild(now);
+
+      const story = server && server.verdict && server.verdict.saleStory;
+      if (story) {
+        box.appendChild(saleSteps(story, currency));
+      }
 
       // the shared history of all shoppers when the server has it, else what this browser saw
       const shared = history && history.points.length > 0;
@@ -708,6 +762,12 @@ const PricePulseCards = (() => {
     }
     adapterClass = AdapterClass;
     send = sendToBackground;
+    viewObserver = new IntersectionObserver(onView, { threshold: 0.2 });
+    window.addEventListener('pagehide', () => { // leaving the page: do not lose the cards just seen
+      if (queue.length > 0) {
+        send({ type: 'RECORD_CARDS', pageUrl: window.location.origin + window.location.pathname, cards: queue.splice(0, BATCH_SIZE) });
+      }
+    });
     scan();
     observer = new MutationObserver((changes) => {
       // our own badges do not count as a page change
