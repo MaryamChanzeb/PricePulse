@@ -40,6 +40,15 @@ Points: 30+ days of history = 2 (7+ days = 1), 5+ price checks = 1, other stores
 a Genuine verdict on a claimed discount of 50% or more = -1. 3 or more points is HIGH, otherwise MEDIUM;
 a product without enough history is EARLY (`rules/VerdictConfidence`).
 
+## Sample Store (made-up shop "Zaydan Men & Footwear")
+
+| Method | Path | Role | What it does |
+|--------|------|------|--------------|
+| GET | `/api/sample-store` | Public | Products with price, "was" price, stage (`REGULAR`, `RAISED`, `SALE`), verdict and `saleStory`; the sale's name and date; `version` changes with every admin change |
+| POST | `/api/admin/sample-store/raise` | Admin | Step 1. `{sku, price}`; no `sku` = every product, no `price` = the prepared price |
+| POST | `/api/admin/sample-store/sale` | Admin | Step 2. `{sku, label, date, genuine, price, raiseFirst}`; `raiseFirst` does step 1 as well |
+| POST | `/api/admin/sample-store/reset` | Admin | Back to three weeks of regular prices. Removes only this store's prices, verdicts and notifications |
+
 ## Watchlist and alerts (Shopper)
 
 | Method | Path | What it does |

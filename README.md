@@ -10,7 +10,8 @@ Instructor: Engr. Saad Mazhar Khan
 - Zahra Latif (09-131242-092)
 
 ## What it does
-- Reads the price on a shop's product page (Daraz built in; any other shop after you turn it on in the popup) and shows a verdict next to the price: **Genuine Deal**, **Inflated Discount** (inflated "was" price, or price raised before the sale), **Permanent Sale**, or, for a new product, **Early Tracking** (progress towards 3 checks over 7 days, a low-confidence first look at the discount, prices at other stores, and a one-click **Watch Price & Track**).
+- **Public landing page** at the site's address: what Price Pulse does, the three discount tricks it catches, a before-and-after sale example, a live preview of the sample store and how to install and connect the extension. No login is needed to read it; **Log in / Sign up** and **Get the extension** are in the navbar.
+- Reads the price on a shop's product page and on every product card you scroll past (Daraz built in; any other shop after you turn it on in the popup), with nothing to press, and shows a verdict next to the price: **Genuine Deal**, **Inflated Discount** (inflated "was" price, or price raised before the sale), **Permanent Sale**, or **Tracking** while the history is still short. During a sale it shows the price before the sale, any rise just before it and the sale price.
 - Keeps a shared price history built from what shoppers see, with checks against wrong prices (more than 60% change is held for an admin).
 - Lets shoppers watch products with a target price and sends **one** alert per price drop, live on the dashboard and as a number on the extension icon.
 - Says how sure each verdict is: **High** or **Medium confidence** (from history length, number of checks, other stores' prices and the size of the claimed discount) or **Early Tracking**.
@@ -82,9 +83,10 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
    without use: open the Supabase dashboard and press **Restore**).
 2. Open `server/src/main/java/com/pricepulse/PricePulseApplication.java` and click **Run** (or `mvn spring-boot:run` in `server/`).
    Wait for `Started PricePulseApplication`.
-3. Dashboard: open **http://localhost:8080/** and sign up or log in.
+3. Website: open **http://localhost:8080/** (the public landing page) and press **Log in** or **Sign up**.
 4. Extension: `chrome://extensions` > Developer mode > **Load unpacked** > choose the `extension/` folder
-   (press the reload arrow after every change). Pin it and log in from the toolbar icon.
+   (press the reload arrow after every change). Pin it, then either log in from the toolbar icon or press
+   **Connect to my account** on the landing page or the dashboard (the box turns green when it is connected).
 
 ### Check that it works
 | Check | What you should see |
@@ -113,6 +115,20 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 
 Note: the same account visiting the same product again within 6 hours is ignored on purpose (FR-12),
 so use a second account (for example a second Chrome profile) to trigger an alert.
+
+## Website and extension
+
+| Page | Who | What it shows |
+|------|-----|---------------|
+| `/` (landing page) | everyone | What Price Pulse does, an example sale, the live sample store, install steps, extension status |
+| `login.html` | everyone | Log in and sign up (`?tab=signup` opens sign-up). A private link explains why the login is needed and returns afterwards |
+| `dashboard.html` | shoppers | Home with the extension status, Watchlist, Compare, Alerts, Sample store |
+| `admin.html` | admin | Overview, Extension users, Flagged prices, Sample store simulator |
+| `/sample-store/zaydan/` | everyone | The made-up shop used to show a fake sale live |
+
+All private data comes from `/api`, which needs a login (shopper) or the admin role. The extension's `site-bridge.js` runs
+only on Price Pulse's own pages: it tells the page whether the extension is installed and connected, and connects it to the
+logged-in shopper after the server has confirmed the login.
 
 ## Automatic price collection (tracker)
 
@@ -163,6 +179,21 @@ The first and third of these are also buttons in the admin panel (**Check prices
 
 Limits: shops that build the price with JavaScript (often Daraz) cannot be read by the server - the extension still
 works there; pages with no product data (only a visible price) are not read; not every page is in the Internet Archive.
+
+## Show a fake sale live (Sample Store)
+
+**Zaydan Men & Footwear** is a made-up shop inside Price Pulse: `http://localhost:8080/sample-store/zaydan/`. The server gives its
+8 products three weeks of regular prices at the first start (`SAMPLE_STORE_SEED=false` switches this off). No database script is needed.
+
+1. Log in to the extension as a shopper and open a product, for example the Leather Loafers (Rs 6,500). Leave the page open.
+2. In a second window log in as admin, open **Sample store** and press **Reset store**, so the history ends yesterday.
+3. Press **1. Raise price**: the shop page changes to Rs 8,900 by itself within a few seconds.
+4. Press **2. Announce sale**: banner, crossed-out Rs 8,900, now Rs 6,800. The badge says **Inflated Discount**, Rs 6,500 → 8,900 → 6,800.
+5. Show **Price history**, the dashboard's **Sample store** view and, if the product is watched, the alert.
+6. **Reset store**, choose **Genuine markdown** and press **Run in one click**: Rs 6,500 → 4,800, **Genuine Deal**.
+
+The shop has its own store entry (`zaydan.sample-store`). Its prices use the same rules as every shop but never count in the admin figures,
+the Home snapshot, the comparison with real shops or the daily sale e-mail.
 
 ## How the verdict works
 
@@ -227,7 +258,8 @@ The server runs anywhere that runs a Docker image (Render, Railway, Fly.io); the
    `PORT` is set by the host. The image never contains `application-local.properties`.
 2. **Extension** - in `extension/config.js` set `API_ORIGIN` to the server's address (for example
    `https://price-pulse.onrender.com`), add the same address followed by `/*` to `host_permissions` in
-   `extension/manifest.json`, and reload the extension. The popup's "Open dashboard" link follows `API_ORIGIN`.
+   `extension/manifest.json`, change `http://localhost:8080/*` in the `site-bridge.js` entry of `content_scripts` to the same
+   address (this lets the website see and connect the extension), and reload the extension. The popup's "Open dashboard" link follows `API_ORIGIN`.
 3. **Check** - open `<address>/api/health` (should say `"database":"UP"`; set it as the host's health check path),
    then the address itself (dashboard), log in from the popup, open a product page.
 

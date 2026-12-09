@@ -170,3 +170,14 @@ On 30 Nov 2026 the test shop and its products were renamed to "Sample Store" and
 | T161 | FR-07 | Headless Chromium, logged out | Open a product page; price changes; background run | New price saved in this browser without a visit | Rs 4,500 added, visits still 1 | Pass | 9 Dec 2026 |
 | T162 | FR-15 to FR-19 | PostgreSQL test server, sample history | The five Sample Store products | Same verdicts as before | Genuine, Inflated, Price hike, Permanent sale, not enough data | Pass | 9 Dec 2026 |
 | T163 | All | `mvn package` | Full test suite | 0 failures | 250 tests, 0 failures | Pass | 9 Dec 2026 |
+| T164 | Sample Store | Headless Chromium, two windows (shopper with extension, admin) | Raise the price, then announce the sale while the shop page is open | The open page and the badge change by themselves | 1.4 s and 3.1 s; Rs 6,500 → 8,900 → 6,800, Inflated Discount | Pass | 9 Dec 2026 |
+| T165 | Sample Store | As T164 | One click for all 8 products; reset; genuine markdown | 8 times Inflated Discount; regular prices; Genuine Deal | As expected; the watchlist entry stayed and was armed again | Pass | 9 Dec 2026 |
+| T166 | Sample Store, FR-39 | As T164 | Admin figures, Home snapshot and sale digest after the sale | No Zaydan product in any of them | None | Pass | 9 Dec 2026 |
+| T167 | FR-06 | JUnit SampleStoreControllerTest | Admin steps without login and as a shopper | 401 and 403 | 401 and 403 | Pass | 9 Dec 2026 |
+| T168 | All | `mvn package` | Full test suite | 0 failures | 262 tests, 0 failures | Pass | 9 Dec 2026 |
+| T169 | Landing page | Headless Chromium, logged out | Open the site address | Landing page, no login wall; Log in and Sign up in the navbar | As expected; sample store preview with 4 products | Pass | 10 Dec 2026 |
+| T170 | FR-06 | Headless Chromium, logged out | Press "Watchlist and price alerts"; open dashboard.html#alerts directly | Login page with the reason; no private data | "Log in to see your watchlist"; both sent to the login page | Pass | 10 Dec 2026 |
+| T171 | Extension | Headless Chromium with the extension | Sign up, then press Connect to my account on the dashboard | Extension logged in as the same shopper; box turns green | Connected as the new account | Pass | 10 Dec 2026 |
+| T172 | Security | As T171 | A page script sends a forged token to the extension | Refused; extension keeps its login | "Your login has ended"; login unchanged | Pass | 10 Dec 2026 |
+| T173 | Layout | Headless Chromium, admin, 1440, 1100 and 390 px wide | Extension users table | All columns visible or the table scrolls; nothing cut off | As expected | Pass | 10 Dec 2026 |
+| T174 | All | mvn package | Full test suite | 0 failures | 262 tests, 0 failures | Pass | 10 Dec 2026 |
