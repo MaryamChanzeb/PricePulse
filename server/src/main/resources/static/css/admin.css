@@ -261,3 +261,42 @@ a.pp-stat-card:hover { transform: translateY(-2px); box-shadow: var(--pp-shadow-
 @media (forced-colors: active) {
   .pp-bar-fill, .pp-hbar-fill, .pp-stack span, .pp-key { forced-color-adjust: none; border: 1px solid CanvasText; }
 }
+
+/* ---------- sample store ---------- */
+.pp-ss-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px; }
+.pp-ss-form .form-label { font-size: 13px; font-weight: 600; color: var(--pp-ink); margin-bottom: 4px; float: none; width: auto; }
+.pp-ss-form .form-control, .pp-ss-form .form-select { border-radius: 10px; }
+.pp-ss-kind { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; margin-right: 14px; font-size: 14.5px; }
+.pp-ss-kind input { accent-color: #0F766E; width: 17px; height: 17px; }
+@media (max-width: 991.98px) { .pp-ss-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) { .pp-ss-form { grid-template-columns: 1fr; } }
+#ss-rows a { color: var(--pp-teal-dark); text-decoration: none; }
+#ss-rows a:hover { text-decoration: underline; }
+
+/* ---------- extension users: never clipped, scrolls sideways on small screens ---------- */
+#users-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pp-users-table { min-width: 860px; }
+.pp-users-table th, .pp-users-table td { padding: 12px 12px; }
+.pp-users-table th:first-child, .pp-users-table td:first-child { padding-left: 18px; }
+.pp-users-table th:last-child, .pp-users-table td:last-child { padding-right: 18px; }
+.pp-users-table td:first-child { white-space: normal; min-width: 220px; }
+.pp-users-table td:first-child .min-w-0 { overflow-wrap: anywhere; }
+.pp-usage-off { color: #9CA3AF; font-weight: 600; }
+.pp-users-toolbar { padding: 0; align-items: flex-start; }
+.pp-users-find { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pp-users-find .pp-admin-search { width: 260px; min-width: 0; }
+.pp-users-find .pp-sort { width: 180px; }
+@media (max-width: 575.98px) { .pp-users-find, .pp-users-find .pp-admin-search, .pp-users-find .pp-sort { width: 100%; } }
+
+/* ---------- polish: status pills with a dot, calmer chips, card accents ---------- */
+.pp-admin .pp-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; font-size: 12.5px; }
+.pp-admin .pp-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .75; }
+.pp-admin .pp-pill-muted { background: #F1F5F4; color: #52605E; border-color: #E2E8E6; }
+#users-chips .pp-chip { min-height: 38px; padding: 6px 14px; font-size: 14px; }
+#users-chips .pp-chip:not([aria-pressed="true"]) { background: rgba(255, 255, 255, .9); }
+#users-chips .pp-chip[aria-pressed="true"] { box-shadow: 0 4px 12px rgba(15, 92, 84, .22); }
+.pp-stat-card:not(.pp-skeleton)::before { content: ""; position: absolute; left: 18px; right: 18px; top: 0; height: 3px; border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, #0F766E, #2A9D8F); opacity: .85; }
+.pp-stat-card.is-alert::before { background: linear-gradient(90deg, #D97706, #F59E0B); }
+.pp-acard { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.pp-users-table tbody tr:not(.pp-detail-row):hover td { background: rgba(240, 253, 250, .7); }

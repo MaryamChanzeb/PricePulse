@@ -789,7 +789,52 @@ async function handleActiveTime(message) {
   return apiRequest('/telemetry/heartbeat', { method: 'POST', auth: true, body: { activeSeconds: seconds } });
 }
 
+// ---------- the Price Pulse website (site-bridge.js) ----------
+
+// Is the message from one of Price Pulse's own pages? Shops can never use these two requests.
+function fromPricePulseSite(sender) {
+  return !!(sender && sender.url && sender.url.startsWith(API_ORIGIN + '/'));
+}
+
+// The landing page and the dashboard ask: installed? logged in, and as whom? (no token is ever given to the page)
+async function handleSiteStatus(message, sender) {
+  if (!fromPricePulseSite(sender)) {
+    return failure('invalid', 'Not allowed here.');
+  }
+  const session = await readSession();
+  return success({ installed: true, version: chrome.runtime.getManifest().version,
+    loggedIn: !!(session && session.token), email: session ? session.email : null });
+}
+
+// "Connect to my account" on the website: the page's shopper login becomes the extension's login.
+// The token is first checked with the server, so a wrong or expired token is never kept.
+async function handleSiteConnect(message, sender) {
+  if (!fromPricePulseSite(sender)) {
+    return failure('invalid', 'Not allowed here.');
+  }
+  const user = message.user || {};
+  if (typeof message.token !== 'string' || !message.token || user.role !== 'SHOPPER') {
+    return failure('invalid', 'Log in with a shopper account first.');
+  }
+  let response;
+  try {
+    response = await fetch(API_BASE + '/notifications/unread-count', { headers: { Authorization: 'Bearer ' + message.token } });
+  } catch (offline) {
+    return failure('offline', OFFLINE_MESSAGE);
+  }
+  if (!response.ok) {
+    return failure('auth', 'Your login has ended. Please log in again.');
+  }
+  await saveSession({ token: message.token, email: String(user.email || ''), name: String(user.name || ''), role: 'SHOPPER' });
+  await startDesktopNotifications();
+  ensureUnreadAlarm();
+  await refreshUnreadBadge();
+  return success({ installed: true, loggedIn: true, email: String(user.email || '') });
+}
+
 const HANDLERS = {
+  SITE_STATUS: handleSiteStatus,
+  SITE_CONNECT: handleSiteConnect,
   ACTIVE_TIME: handleActiveTime,
   PING: handlePing,
   GET_SESSION: handleGetSession,

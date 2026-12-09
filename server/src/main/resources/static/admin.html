@@ -36,6 +36,10 @@
           <span class="pp-side-text">Flagged prices</span>
           <span class="pp-side-count" id="nav-flagged-count" hidden>0</span>
         </a>
+        <a class="pp-side-link" href="#samplestore" data-view-link="samplestore">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/></svg>
+          <span class="pp-side-text">Sample store</span>
+        </a>
       </nav>
 
       <div class="pp-side-foot">
@@ -146,7 +150,9 @@
         <!-- ===== Extension users ===== -->
         <section id="view-users" class="pp-view" data-view="users" aria-labelledby="view-title" hidden>
           <div class="pp-acard">
-            <div class="pp-toolbar">
+            <p class="pp-note mb-3" id="users-usage-note" hidden>Usage time is not set up yet: run <code>database/migrate-telemetry.sql</code>
+              once in the Supabase SQL editor. Shoppers' active time is counted from then on.</p>
+            <div class="pp-toolbar pp-users-toolbar">
               <div class="pp-chips" role="group" aria-label="Show users" id="users-chips">
                 <button type="button" class="pp-chip" data-user-filter="all" aria-pressed="true">All</button>
                 <button type="button" class="pp-chip" data-user-filter="ACTIVE" aria-pressed="false">Active (7 days)</button>
@@ -154,7 +160,7 @@
                 <button type="button" class="pp-chip" data-user-filter="INACTIVE" aria-pressed="false">Inactive</button>
                 <button type="button" class="pp-chip" data-user-filter="NO_ACTIVITY" aria-pressed="false">No activity</button>
               </div>
-              <div class="d-flex gap-2 align-items-center flex-wrap">
+              <div class="pp-users-find">
                 <label for="users-search" class="visually-hidden">Search users</label>
                 <input id="users-search" type="search" class="form-control form-control-sm pp-admin-search" placeholder="Search name, e-mail or ID">
                 <label for="users-sort" class="visually-hidden">Sort users</label>
@@ -206,6 +212,54 @@
             </div>
           </div>
         </section>
+
+        <!-- ===== Sample store: play a price rise and a sale on the made-up shop ===== -->
+        <section id="view-samplestore" class="pp-view" data-view="samplestore" aria-labelledby="view-title" hidden>
+          <div class="pp-acard mb-3">
+            <div class="pp-acard-head">
+              <div>
+                <h2 class="pp-acard-title">Sale simulator</h2>
+                <p class="pp-acard-sub">Zaydan Men &amp; Footwear is a made-up shop with SAMPLE DATA. Its prices go through the real
+                  Price Pulse rules and never count in the dashboard figures.</p>
+              </div>
+              <a class="btn btn-sm btn-outline-pp" href="sample-store/zaydan/" target="_blank" rel="noopener">Open the shop</a>
+            </div>
+            <div class="pp-ss-form">
+              <div><label for="ss-product" class="form-label">Product</label>
+                <select id="ss-product" class="form-select"><option value="">All products</option></select></div>
+              <fieldset><legend class="form-label">Kind of sale</legend>
+                <label class="pp-ss-kind"><input type="radio" name="ss-kind" id="ss-fake" checked> Fake discount</label>
+                <label class="pp-ss-kind"><input type="radio" name="ss-kind" id="ss-genuine"> Genuine markdown</label></fieldset>
+              <div><label for="ss-label" class="form-label">Sale name</label>
+                <input id="ss-label" class="form-control" maxlength="60" value="12.12 Mega Sale"></div>
+              <div><label for="ss-date" class="form-label">Sale date (on the banner)</label>
+                <input id="ss-date" type="date" class="form-control"></div>
+              <div><label for="ss-raise-price" class="form-label">Own raised price (Rs)</label>
+                <input id="ss-raise-price" type="number" min="1" class="form-control" disabled></div>
+              <div><label for="ss-sale-price" class="form-label">Own sale price (Rs)</label>
+                <input id="ss-sale-price" type="number" min="1" class="form-control" disabled></div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+              <button type="button" class="btn btn-glass" id="ss-raise">1. Raise price</button>
+              <button type="button" class="btn btn-glass" id="ss-sale">2. Announce sale</button>
+              <button type="button" class="btn btn-pp" id="ss-both">Run in one click</button>
+              <button type="button" class="btn btn-quiet-danger ms-md-auto" id="ss-reset">Reset store</button>
+            </div>
+            <p class="pp-acard-sub mt-2 mb-0">A genuine markdown starts from the regular price, so it skips step 1.</p>
+          </div>
+          <div class="pp-acard">
+            <div class="pp-acard-head"><h2 class="pp-acard-title">What Price Pulse says now</h2>
+              <p class="pp-acard-sub" id="ss-banner" aria-live="polite">Loading...</p></div>
+            <p id="ss-empty" class="pp-empty mb-0" hidden>The Sample Store has no products yet. Press Reset store to add them.</p>
+            <div class="table-responsive pp-table-wrap" id="ss-table">
+              <table class="table align-middle mb-0 pp-table">
+                <thead><tr><th scope="col">Product</th><th scope="col">Stage</th><th scope="col">Regular</th><th scope="col">Raised to</th>
+                  <th scope="col">Sale price</th><th scope="col">Verdict</th></tr></thead>
+                <tbody id="ss-rows"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -216,5 +270,6 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="js/api.js"></script>
   <script src="js/admin.js"></script>
+  <script src="js/admin-sample-store.js"></script>
 </body>
 </html>

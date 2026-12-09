@@ -1,20 +1,237 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <link rel="icon" type="image/png" href="favicon.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Price Pulse</title>
+  <title>Price Pulse - Is that discount real?</title>
+  <meta name="description" content="Price Pulse remembers what a product really cost and tells you whether a sale is a genuine deal or an inflated discount.">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="css/theme.css">
 </head>
-<body>
-  <p>Opening Price Pulse&hellip; <a href="login.html">Log in</a></p>
+<body class="pp-landing">
+  <nav class="navbar navbar-expand-md pp-navbar">
+    <div class="container">
+      <a class="navbar-brand" href="index.html"><img class="pp-logo" src="img/logo.png" alt="" width="30" height="30">Price Pulse</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav-menu"
+              aria-controls="nav-menu" aria-expanded="false" aria-label="Open menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="nav-menu">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="#how">How it works</a></li>
+          <li class="nav-item"><a class="nav-link" href="#example">Example</a></li>
+          <li class="nav-item"><a class="nav-link" href="#sample">Sample store</a></li>
+          <li class="nav-item"><a class="nav-link" href="#extension">Extension</a></li>
+        </ul>
+        <!-- Logged out: log in / sign up. Logged in: the dashboard. Filled in by landing.js. -->
+        <div class="d-flex align-items-center gap-2 flex-wrap py-2 py-md-0" id="nav-account">
+          <a class="btn btn-sm btn-glass" href="login.html">Log in</a>
+          <a class="btn btn-sm btn-pp" href="login.html?tab=signup">Sign up</a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <!-- Hero -->
+    <section class="pp-hero mb-4" aria-labelledby="hero-title">
+      <div class="row align-items-center g-4">
+        <div class="col-12 col-lg-7">
+          <span class="pp-hero-eyebrow pp-rise" style="--i:0">Fake discount checker for online shoppers</span>
+          <h1 id="hero-title" class="pp-rise pp-landing-title" style="--i:1">See the real price behind every sale.</h1>
+          <p class="pp-rise mb-4" style="--i:2">Price Pulse remembers what a product really cost. When a shop shows "50% OFF",
+            it tells you whether the discount is real, whether the price was raised just before the sale, or whether the
+            "sale" never ends.</p>
+          <div class="d-flex flex-wrap gap-2 pp-rise" style="--i:3" id="hero-actions">
+            <a class="btn btn-pp btn-lg" href="#extension">Get the Chrome extension</a>
+            <a class="btn btn-ghost btn-lg" href="login.html?tab=signup" data-logged-out>Create a free account</a>
+            <a class="btn btn-ghost btn-lg" href="dashboard.html" data-logged-in hidden>Open my dashboard</a>
+          </div>
+          <p class="pp-landing-small pp-rise" style="--i:4">Works on Daraz and on any shop you turn on. Prices are tracked
+            while you browse, with nothing to press.</p>
+        </div>
+        <!-- A confused shopper between a "50% OFF" tag and "Real price?" -->
+        <div class="col-lg-5 d-none d-lg-block pp-rise" style="--i:4" aria-hidden="true">
+          <svg class="pp-hero-art" viewBox="0 0 360 260" focusable="false">
+            <ellipse cx="190" cy="236" rx="120" ry="12" fill="rgba(0,0,0,.18)"/>
+            <circle cx="190" cy="130" r="100" fill="rgba(255,255,255,.07)"/>
+            <g class="pp-art-shopper">
+              <path d="M140 236 C140 190 158 168 190 168 C222 168 240 190 240 236 Z" fill="#F59E0B"/>
+              <path d="M172 168 L190 188 L208 168 Z" fill="#FDE68A"/>
+              <rect x="181" y="150" width="18" height="20" rx="6" fill="#E8B48A"/>
+              <circle cx="190" cy="126" r="30" fill="#F1C59B"/>
+              <path d="M160 122 C160 96 178 88 192 88 C210 88 222 100 220 118 C212 108 196 104 180 110 C172 113 166 118 160 122 Z" fill="#1F2937"/>
+              <circle cx="179" cy="128" r="3" fill="#1F2937"/>
+              <circle cx="201" cy="128" r="3" fill="#1F2937"/>
+              <path d="M173 118 L185 117 M195 113 Q201 106 208 112" stroke="#1F2937" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+              <path d="M181 144 Q185 140 189 144 Q193 148 198 143" stroke="#7C2D12" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+              <path d="M228 200 C246 176 246 140 226 112" stroke="#F59E0B" stroke-width="16" fill="none" stroke-linecap="round"/>
+              <circle cx="224" cy="108" r="9" fill="#F1C59B"/>
+            </g>
+            <g class="pp-art-float">
+              <circle cx="232" cy="86" r="5" fill="#FFFFFF" opacity=".85"/>
+              <circle cx="246" cy="68" r="8" fill="#FFFFFF" opacity=".9"/>
+              <rect x="246" y="14" width="98" height="46" rx="23" fill="#FFFFFF"/>
+              <text x="295" y="44" text-anchor="middle" font-size="17" font-weight="800" fill="#0F5C54">Real price?</text>
+            </g>
+            <g class="pp-art-tilt">
+              <path d="M14 76 L104 57 L126 83 L116 113 L26 132 Z" fill="#DC2626"/>
+              <circle cx="113" cy="85" r="4" fill="#FECACA"/>
+              <text x="62" y="102" text-anchor="middle" font-size="18" font-weight="900" fill="#FFFFFF" transform="rotate(-12 62 102)">50% OFF</text>
+            </g>
+            <g class="pp-art-float pp-art-delay">
+              <rect x="20" y="150" width="104" height="38" rx="10" fill="rgba(255,255,255,.92)"/>
+              <text x="72" y="175" text-anchor="middle" font-size="16" font-weight="700" fill="#6B7280">Rs 7,999</text>
+              <path d="M32 170 L112 166" stroke="#DC2626" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <text class="pp-art-pulse" x="140" y="78" font-size="30" font-weight="900" fill="#FCD34D">?</text>
+            <text class="pp-art-pulse pp-art-delay" x="300" y="112" font-size="24" font-weight="900" fill="#99F6E4">?</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- How fake discounts are caught -->
+    <section class="pp-block" id="how" aria-labelledby="how-title">
+      <div class="pp-block-head">
+        <span class="pp-kicker">How it works</span>
+        <h2 id="how-title">Three tricks Price Pulse catches</h2>
+        <p class="pp-muted mb-0">Every verdict comes from the product's own price history, never from the "was" price the shop prints.</p>
+      </div>
+      <div class="row g-3">
+        <div class="col-12 col-md-4"><article class="pp-card pp-feature h-100">
+          <span class="pp-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/></svg></span>
+          <h3>A "was" price nobody paid</h3>
+          <p>"Was Rs 9,999" when the product never cost more than Rs 6,299. A crossed-out price far above anything really
+            charged is an <strong>Inflated Discount</strong>.</p>
+        </article></div>
+        <div class="col-12 col-md-4"><article class="pp-card pp-feature h-100">
+          <span class="pp-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>
+          <h3>Raised just before the sale</h3>
+          <p>The price goes up in the two weeks before a sale, then "drops" back to about where it was. You see the earlier
+            price, the raised price and the sale price side by side.</p>
+        </article></div>
+        <div class="col-12 col-md-4"><article class="pp-card pp-feature h-100">
+          <span class="pp-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <h3>A sale that never ends</h3>
+          <p>If the "sale" badge is there almost every day for a month, the sale price is simply the normal price:
+            a <strong>Permanent Sale</strong>.</p>
+        </article></div>
+      </div>
+    </section>
+
+    <!-- Example: before the sale vs the sale -->
+    <section class="pp-block" id="example" aria-labelledby="example-title">
+      <div class="pp-block-head">
+        <span class="pp-kicker">Example</span>
+        <h2 id="example-title">What you see when a sale starts</h2>
+        <p class="pp-muted mb-0">Leather loafers, tracked for three weeks before a "12.12 Mega Sale".</p>
+      </div>
+      <div class="row g-3 align-items-stretch">
+        <div class="col-12 col-lg-8">
+          <ol class="pp-story pp-landing-story">
+            <li><span class="pp-story-label">Price before the sale</span><strong>Rs 6,500</strong><span class="pp-story-label">for three weeks</span></li>
+            <li class="pp-story-up"><span class="pp-story-label">Raised before the sale</span><strong>Rs 8,900</strong><span class="pp-story-label">3 days before</span></li>
+            <li class="pp-story-sale"><span class="pp-story-label">"Sale" price</span><strong>Rs 6,800</strong><span class="pp-story-label">was Rs 8,900, -24%</span></li>
+          </ol>
+        </div>
+        <div class="col-12 col-lg-4">
+          <article class="pp-card pp-landing-verdict h-100">
+            <span class="pp-verdict pp-verdict-inflated">Inflated Discount</span>
+            <p class="mt-3 mb-1"><strong>Claimed 24% off. Really 5% more expensive</strong> than before the sale.</p>
+            <p class="pp-muted small mb-0">The same badge appears beside the price on the shop page, so you know before you buy.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live preview from the sample store (public data, no account needed) -->
+    <section class="pp-block" id="sample" aria-labelledby="sample-title">
+      <div class="pp-block-head d-flex flex-wrap justify-content-between align-items-end gap-2">
+        <div>
+          <span class="pp-kicker">Try it</span>
+          <h2 id="sample-title">The sample store, live</h2>
+          <p class="pp-muted mb-0">Zaydan Men &amp; Footwear is a made-up shop with sample prices. What Price Pulse says about each product right now:</p>
+        </div>
+        <a class="btn btn-outline-pp" href="sample-store/zaydan/" target="_blank" rel="noopener">Open the sample store</a>
+      </div>
+      <div class="pp-zaydan-grid" id="sample-products" aria-live="polite">
+        <p class="pp-muted mb-0">Loading the sample store&hellip;</p>
+      </div>
+    </section>
+
+    <!-- Extension: install, connect, browse -->
+    <section class="pp-block" id="extension" aria-labelledby="extension-title">
+      <div class="pp-block-head">
+        <span class="pp-kicker">Chrome extension</span>
+        <h2 id="extension-title">Get the extension and connect it</h2>
+        <p class="pp-muted mb-0">The extension reads prices while you shop. Your account keeps the shared history, your price alerts
+          and your e-mails from <strong>pricepulse.pk@gmail.com</strong>.</p>
+      </div>
+      <div class="pp-ext-status" id="ext-status" role="status">
+        <span class="pp-ext-dot" aria-hidden="true"></span>
+        <div class="min-w-0"><strong id="ext-status-title">Checking for the extension&hellip;</strong>
+          <span class="d-block pp-muted small" id="ext-status-text"></span></div>
+        <button type="button" class="btn btn-sm btn-pp ms-auto" id="ext-connect" hidden>Connect to my account</button>
+      </div>
+      <ol class="pp-steps mt-3">
+        <li class="pp-card"><span class="pp-step-no">1</span><div><h3>Download</h3>
+          <p>Download Price Pulse from <a href="https://github.com/MaryamChanzeb/PricePulse/archive/refs/heads/main.zip">GitHub (ZIP)</a>
+            and unzip it.</p></div></li>
+        <li class="pp-card"><span class="pp-step-no">2</span><div><h3>Add it to Chrome</h3>
+          <p>Open <code>chrome://extensions</code>, switch on <em>Developer mode</em>, press <em>Load unpacked</em> and choose the
+            <code>extension</code> folder.</p></div></li>
+        <li class="pp-card"><span class="pp-step-no">3</span><div><h3>Connect your account</h3>
+          <p>Log in here and press <em>Connect to my account</em> above, or log in from the extension's toolbar button.</p></div></li>
+        <li class="pp-card"><span class="pp-step-no">4</span><div><h3>Just browse</h3>
+          <p>Turn on the shops you use in the extension. Every product you scroll past is tracked; the verdict appears beside the price.</p></div></li>
+      </ol>
+    </section>
+
+    <!-- What an account adds -->
+    <section class="pp-block" aria-labelledby="account-title">
+      <div class="pp-block-head">
+        <span class="pp-kicker">Your account</span>
+        <h2 id="account-title">What a free account adds</h2>
+      </div>
+      <div class="row g-3">
+        <div class="col-12 col-md-4"><a class="pp-card pp-landing-link h-100" href="dashboard.html#watchlist" data-private="your watchlist">
+          <h3>Watchlist and price alerts</h3><p>Set a target price. You are told once when it is reached, also by e-mail.</p></a></div>
+        <div class="col-12 col-md-4"><a class="pp-card pp-landing-link h-100" href="dashboard.html#compare" data-private="price comparison">
+          <h3>Full price history</h3><p>Every tracked product's chart, its verdict and the same product at other stores.</p></a></div>
+        <div class="col-12 col-md-4"><a class="pp-card pp-landing-link h-100" href="dashboard.html#alerts" data-private="your alerts">
+          <h3>Alerts in one place</h3><p>Price drops and verdicts for the products you looked at, live on the dashboard.</p></a></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pp-footer">
+    <div class="container">
+      <div class="row g-4">
+        <div class="col-12 col-md-5">
+          <a class="pp-footer-brand" href="index.html"><img src="img/logo.png" alt="" width="28" height="28"> Price Pulse</a>
+          <p class="pp-muted small mt-2 mb-0">Checks whether an online discount is real, from the product's own price history.</p>
+        </div>
+        <nav class="col-6 col-md-3" aria-label="Footer">
+          <h2 class="pp-footer-title">Pages</h2>
+          <ul class="list-unstyled small mb-0">
+            <li><a href="#how">How it works</a></li><li><a href="#sample">Sample store</a></li>
+            <li><a href="#extension">Extension</a></li><li><a href="login.html">Log in</a></li>
+          </ul>
+        </nav>
+        <div class="col-6 col-md-4">
+          <h2 class="pp-footer-title">Project</h2>
+          <p class="small mb-0 pp-muted">SEL-311 Software Construction, Bahria University.<br>Maryam Chanzeb and Zahra Latif.<br>
+            <a href="api/health">Server status</a></p>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="js/api.js"></script>
-  <script>
-    // Logged in? Go to this user's dashboard (User.getDashboardPath() from the server). Otherwise to login.
-    (function () {
-      var current = PP.session('SHOPPER').token ? PP.session('SHOPPER') : PP.session('ADMIN');
-      window.location.replace(current.token && current.user ? (current.user.dashboardPath || 'dashboard.html') : 'login.html');
-    })();
-  </script>
+  <script src="js/extension-link.js"></script>
+  <script src="js/landing.js"></script>
 </body>
 </html>

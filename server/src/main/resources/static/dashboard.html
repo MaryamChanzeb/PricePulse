@@ -11,7 +11,7 @@
 <body>
   <nav class="navbar navbar-expand-md pp-navbar">
     <div class="container">
-      <a class="navbar-brand" href="dashboard.html#home"><img class="pp-logo" src="img/logo.png" alt="" width="30" height="30">Price Pulse</a>
+      <a class="navbar-brand" href="index.html"><img class="pp-logo" src="img/logo.png" alt="" width="30" height="30">Price Pulse</a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav-menu"
               aria-controls="nav-menu" aria-expanded="false" aria-label="Open menu">
         <span class="navbar-toggler-icon"></span>
@@ -40,6 +40,16 @@
 
     <!-- ================= HOME ================= -->
     <section id="section-home" class="pp-view" aria-label="Home" hidden>
+      <!-- The extension: installed? connected to this account? -->
+      <div class="pp-ext-status mb-4" id="ext-status" role="status">
+        <span class="pp-ext-dot" aria-hidden="true"></span>
+        <div class="min-w-0"><strong id="ext-status-title">Checking for the extension&hellip;</strong>
+          <span class="d-block pp-muted small" id="ext-status-text"></span></div>
+        <div class="ms-auto d-flex gap-2 flex-wrap">
+          <button type="button" class="btn btn-sm btn-pp" id="ext-connect" hidden>Connect to my account</button>
+          <a class="btn btn-sm btn-outline-pp" href="index.html#extension" id="ext-help">How to install</a>
+        </div>
+      </div>
     <!-- Hero: quick check of any product by words or by its page address -->
       <section class="pp-hero mb-4" aria-labelledby="hero-title">
         <div class="row align-items-center g-4">
@@ -343,10 +353,13 @@
       <div class="pp-view-head">
         <div>
           <h1 id="store-title">Sample Store</h1>
-          <p class="pp-muted mb-0">Test pages that come with Price Pulse, with SAMPLE DATA price history for every verdict.</p>
+          <p class="pp-muted mb-0">Zaydan Men &amp; Footwear, a made-up shop with SAMPLE DATA. Prices here change live when the admin starts a sale.</p>
         </div>
-        <a class="btn btn-pp" href="sample-store/" target="_blank" rel="noopener">Open the store &nearr;</a>
+        <a class="btn btn-pp" href="sample-store/zaydan/" target="_blank" rel="noopener">Open the shop &nearr;</a>
       </div>
+      <p class="pp-zaydan-sale" id="zaydan-sale" role="status" hidden></p>
+      <div class="pp-zaydan-grid mb-4" id="zaydan-products"></div>
+      <h2 class="h5 mb-3">More test pages <a class="btn btn-sm btn-outline-pp ms-2" href="sample-store/" target="_blank" rel="noopener">Open them &nearr;</a></h2>
       <div class="row g-3">
         <div class="col-12 col-lg-7">
           <div class="pp-card p-3 h-100">
@@ -402,5 +415,8 @@
   <script src="js/notifications.js"></script>
   <script src="js/compare.js"></script>
   <script src="js/dashboard.js"></script>
+  <script src="js/extension-link.js"></script>
+  <script src="js/extension-status.js"></script>
+  <script src="js/sample-store-view.js"></script>
 </body>
 </html>

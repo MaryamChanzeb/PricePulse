@@ -49,6 +49,13 @@
       PP.showAlert(message, 'Log in with an admin account to open the admin portal.', 'info');
     }
   }
+  // Sent here from a private page (for example "your watchlist" on the landing page): say why.
+  const why = (params.get('why') || '').replace(/[^\w ]/g, '').slice(0, 40);
+  if (why && !params.has('expired')) {
+    PP.showAlert(message, 'Log in to see ' + why + '. New here? Sign up, it is free.', 'info');
+  } else if (next && !params.has('expired') && !params.has('from')) {
+    PP.showAlert(message, 'Log in to continue.', 'info');
+  }
   if (params.has('expired')) {
     PP.showAlert(message, 'Your session has ended. Please log in again.', 'warning');
   }
@@ -62,6 +69,10 @@
     document.getElementById('form-login').hidden = !login;
     document.getElementById('form-signup').hidden = login;
     PP.showAlert(message, null);
+  }
+
+  if (params.get('tab') === 'signup') {
+    setTimeout(() => showTab('signup'), 0);
   }
 
   function setBusy(form, busy) {

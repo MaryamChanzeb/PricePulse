@@ -3,29 +3,29 @@
   "name": "Price Pulse",
   "version": "1.0.0",
   "description": "Tells you if a store discount is real, and alerts you when a watched product reaches your target price.",
-
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-
-  "permissions": ["storage", "alarms", "activeTab", "scripting", "notifications"],
-
+  "permissions": [
+    "storage",
+    "alarms",
+    "activeTab",
+    "scripting",
+    "notifications"
+  ],
   "host_permissions": [
     "http://localhost:8080/*"
   ],
-
   "optional_host_permissions": [
     "https://*/*",
     "http://*/*"
   ],
-
   "background": {
     "service_worker": "background.js"
   },
-
   "content_scripts": [
     {
       "matches": [
@@ -41,9 +41,20 @@
         "content.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://localhost:8080/*"
+      ],
+      "exclude_matches": [
+        "http://localhost:8080/sample-store/*"
+      ],
+      "js": [
+        "site-bridge.js"
+      ],
+      "run_at": "document_start"
     }
   ],
-
   "action": {
     "default_title": "Price Pulse",
     "default_popup": "popup.html",

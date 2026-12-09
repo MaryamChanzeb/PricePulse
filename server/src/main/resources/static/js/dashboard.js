@@ -755,7 +755,8 @@
     }));
     let products;
     try {
-      products = await PP.api('/products/search?sort=newest');
+      // the market snapshot is about real shops: without the made-up shop
+      products = (await PP.api('/products/search?sort=newest')).filter((product) => !/\(Sample Store\)$/.test(product.storeName));
     } catch (error) {
       snapshotLoaded = false;
       list.replaceChildren(PP.el('p', 'pp-muted mb-0', 'The snapshot could not load: ' + error.message));

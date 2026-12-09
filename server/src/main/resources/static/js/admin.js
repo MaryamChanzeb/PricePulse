@@ -1,5 +1,6 @@
 // Admin portal: sidebar with three views - Dashboard (KPI cards, 14-day activity, top products and stores,
 // moderation), Extension users (usage time, last activity, products viewed) and Flagged prices (FR-36, FR-37).
+// The fourth view, Sample store, is in admin-sample-store.js.
 // All text from the server goes in with textContent.
 (function () {
   'use strict';
@@ -115,7 +116,8 @@
   const VIEWS = {
     overview: { title: 'Dashboard', kicker: 'Overview' },
     users: { title: 'Extension users', kicker: 'Chrome extension' },
-    flagged: { title: 'Flagged price observations', kicker: 'Moderation (>60%)' }
+    flagged: { title: 'Flagged price observations', kicker: 'Moderation (>60%)' },
+    samplestore: { title: 'Sample store', kicker: 'Live presentation' }
   };
 
   function setSmall(small) {
@@ -482,7 +484,9 @@
 
       const usage = PP.el('td');
       if (user.usageSeconds === null || user.usageSeconds === undefined) {
-        usage.appendChild(PP.el('span', 'pp-muted small', 'Not tracked'));
+        const off = PP.el('span', 'pp-usage pp-usage-off', '—');
+        off.title = 'Usage time is not set up yet (database/migrate-telemetry.sql)';
+        usage.appendChild(off);
       } else {
         usage.appendChild(PP.el('span', 'pp-usage', user.usageSeconds > 0 ? duration(user.usageSeconds) : '0m'));
         const track = PP.el('span', 'pp-usage-bar');
@@ -585,6 +589,7 @@
       return;
     }
     productsCache.clear();
+    document.getElementById('users-usage-note').hidden = !users.some((user) => user.usageSeconds === null);
     renderUsers();
   }
 

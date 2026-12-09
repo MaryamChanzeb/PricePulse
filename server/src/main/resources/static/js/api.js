@@ -93,7 +93,7 @@ const PP = (function () {
 
   function logout() {
     clearSession();
-    window.location.href = onAdminPage ? 'login.html?next=admin.html' : 'login.html';
+    window.location.href = onAdminPage ? 'login.html?next=admin.html' : 'index.html';
   }
 
   // The login page, told which page to come back to (for example dashboard.html#alerts).
