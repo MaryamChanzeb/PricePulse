@@ -18,7 +18,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -89,7 +88,9 @@ public class SeenProductAlertService {
     public int sendDigests(Instant now) {
         Map<Long, DiscountVerdict> sales = new HashMap<>();
         for (DiscountVerdict verdict : verdictRepository.findLatestSaleVerdictsSince(now.minus(VERDICTS_FROM))) {
-            sales.put(verdict.getProduct().getId(), verdict);
+            if (!verdict.getProduct().getStore().isSampleStore()) { // no e-mails about made-up sales
+                sales.put(verdict.getProduct().getId(), verdict);
+            }
         }
         if (sales.isEmpty()) {
             return 0;

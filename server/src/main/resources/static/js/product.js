@@ -320,4 +320,21 @@
   loadVerdict();
   loadWatchItem();
   PPNotifications.start(() => { loadVerdict(); loadWatchItem(); });
+
+  // The Sample Store's prices change while somebody presents it: keep its page up to date.
+  setInterval(async () => {
+    if (!history || !/\(Sample Store\)$/.test(history.storeName) || document.visibilityState !== 'visible') {
+      return;
+    }
+    try {
+      const latest = await PP.api('/products/latest?ids=' + encodeURIComponent(productId));
+      const shown = history.points[history.points.length - 1];
+      if (latest.length > 0 && (!shown || latest[0].observedAt !== shown.observedAt)) {
+        loadHistory(history.days);
+        loadVerdict();
+      }
+    } catch (ignored) {
+      // try again next time
+    }
+  }, 5000);
 })();

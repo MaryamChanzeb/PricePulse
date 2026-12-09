@@ -1,5 +1,6 @@
 package com.pricepulse.repository;
 
+import com.pricepulse.model.Store;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -25,6 +26,10 @@ public class AdminAnalyticsRepository {
     /** Days are counted in Pakistan time, so "today" matches the shoppers' day. */
     public static final String ZONE = "Asia/Karachi";
     private static final Duration RECHECK_MISSING_TABLE = Duration.ofMinutes(5);
+
+    /** Made-up Sample Store prices never count in the figures about products and shops. */
+    private static final String REAL_SHOP = "product_id not in (select sp.id from products sp join stores ss "
+            + "on ss.id = sp.store_id where ss.domain = '" + Store.SAMPLE_DOMAIN + "')";
 
     private final JdbcTemplate jdbc;
     private final Clock clock;
@@ -102,7 +107,8 @@ public class AdminAnalyticsRepository {
     /** user id -> number of different products that user's extension recorded. */
     public Map<Long, Long> productsViewedPerUser() {
         Map<Long, Long> result = new HashMap<>();
-        jdbc.query("select user_id, count(distinct product_id) from price_observations where user_id is not null group by user_id",
+        jdbc.query("select user_id, count(distinct product_id) from price_observations where user_id is not null and "
+                        + REAL_SHOP + " group by user_id",
                 (row) -> {
                     result.put(row.getLong(1), row.getLong(2));
                 });
@@ -112,7 +118,7 @@ public class AdminAnalyticsRepository {
     /** Different products seen by any shopper's extension. */
     public long productsViewed() {
         Long count = jdbc.queryForObject(
-                "select count(distinct product_id) from price_observations where user_id is not null", Long.class);
+                "select count(distinct product_id) from price_observations where user_id is not null and " + REAL_SHOP, Long.class);
         return count == null ? 0 : count;
     }
 
@@ -140,13 +146,13 @@ public class AdminAnalyticsRepository {
                 )
                 select d.day,
                        (select count(distinct u.user_id) from users_per_day u where u.day = d.day),
-                       (select count(distinct p.product_id) from prices p where p.day = d.day),
+                       (select count(distinct p.product_id) from prices p where p.day = d.day and p.%4$s),
                        %3$s
                 from generate_series(?::date, (now() at time zone '%1$s')::date, interval '1 day') as d(day)
                 order by d.day
                 """.formatted(ZONE,
                 usage ? "union select day, user_id from extension_usage where day >= ?" : "",
-                usage ? "(select coalesce(sum(e.active_seconds), 0) from extension_usage e where e.day = d.day)" : "0");
+                usage ? "(select coalesce(sum(e.active_seconds), 0) from extension_usage e where e.day = d.day)" : "0", REAL_SHOP);
         Timestamp start = Timestamp.from(fromDay.atStartOfDay(java.time.ZoneId.of(ZONE)).toInstant());
         Object[] args = usage ? new Object[] {start, fromDay, fromDay} : new Object[] {start, fromDay};
         return jdbc.query(sql, (row, i) -> new Day(row.getDate(1).toLocalDate(), row.getLong(2), row.getLong(3),
@@ -158,11 +164,11 @@ public class AdminAnalyticsRepository {
         return jdbc.query("""
                 select p.id, p.title, s.name, count(*) as views, count(distinct o.user_id) as viewers
                 from price_observations o join products p on p.id = o.product_id join stores s on s.id = p.store_id
-                where o.user_id is not null and o.observed_at > ?
+                where o.user_id is not null and o.observed_at > ? and o.%s
                 group by p.id, p.title, s.name
                 order by viewers desc, views desc, p.id
                 limit ?
-                """, (row, i) -> new TopItem(row.getLong(1), row.getString(2), row.getString(3), row.getLong(4),
+                """.formatted(REAL_SHOP), (row, i) -> new TopItem(row.getLong(1), row.getString(2), row.getString(3), row.getLong(4),
                 row.getLong(5)), Timestamp.from(after), limit);
     }
 
@@ -171,18 +177,18 @@ public class AdminAnalyticsRepository {
         return jdbc.query("""
                 select s.id, s.name, s.domain, count(distinct o.product_id) as products, count(distinct o.user_id) as viewers
                 from price_observations o join products p on p.id = o.product_id join stores s on s.id = p.store_id
-                where o.user_id is not null and o.observed_at > ?
+                where o.user_id is not null and o.observed_at > ? and o.%s
                 group by s.id, s.name, s.domain
                 order by products desc, viewers desc, s.id
                 limit ?
-                """, (row, i) -> new TopItem(row.getLong(1), row.getString(2), row.getString(3), row.getLong(4),
+                """.formatted(REAL_SHOP), (row, i) -> new TopItem(row.getLong(1), row.getString(2), row.getString(3), row.getLong(4),
                 row.getLong(5)), Timestamp.from(after), limit);
     }
 
     /** Observation status -> count, for prices shoppers sent (ACCEPTED, FLAGGED, REJECTED). */
     public Map<String, Long> shopperPricesByStatus() {
         Map<String, Long> result = new HashMap<>();
-        jdbc.query("select status, count(*) from price_observations where user_id is not null group by status",
+        jdbc.query("select status, count(*) from price_observations where user_id is not null and " + REAL_SHOP + " group by status",
                 (row) -> {
                     result.put(row.getString(1), row.getLong(2));
                 });

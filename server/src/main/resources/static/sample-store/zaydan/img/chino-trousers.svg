@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Khaki chino trousers">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EAF0EC"/><stop offset="1" stop-color="#CFDDD4"/></linearGradient></defs>
+<rect width="400" height="400" fill="url(#bg)"/>
+<ellipse cx="200" cy="362" rx="95" ry="12" fill="#000" opacity=".13"/>
+<path d="M130 60h140l22 292h-70l-20-196h-4l-20 196h-70z" fill="#BC9A68"/>
+<path d="M130 60l-22 292h18l20-292zM270 60l22 292h-18l-20-292z" fill="#A5844F"/>
+<path d="M128 60h144l2 24H126z" fill="#A5844F"/><g fill="#8C6E3F"><path d="M146 56h9v32h-9zM196 56h9v32h-9zM245 56h9v32h-9z"/></g>
+<path d="M200 84v66c-12 2-16-4-16-12" fill="none" stroke="#8C6E3F" stroke-width="3"/><circle cx="208" cy="72" r="5" fill="#5B4522"/>
+<path d="M134 90c4 24 14 34 32 36M266 90c-4 24-14 34-32 36" fill="none" stroke="#8C6E3F" stroke-width="3"/>
+<path d="M162 160l-14 180M238 160l14 180" stroke="#D0B183" stroke-width="3"/>
+</svg>

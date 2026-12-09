@@ -15,6 +15,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addViewControllers(@NonNull ViewControllerRegistry registry) {
         registry.addRedirectViewController("/sample-store", "/sample-store/");
+        registry.addRedirectViewController("/sample-store/zaydan", "/sample-store/zaydan/");
         registry.addViewController("/sample-store/").setViewName("forward:/sample-store/index.html");
     }
 }

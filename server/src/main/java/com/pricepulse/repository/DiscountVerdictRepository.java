@@ -4,6 +4,7 @@ import com.pricepulse.model.DiscountVerdict;
 import com.pricepulse.model.PriceObservation;
 import com.pricepulse.model.Product;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -23,6 +24,11 @@ public interface DiscountVerdictRepository extends JpaRepository<DiscountVerdict
     /** FR-39: rows of [store id, verdict, number of verdicts]. */
     @Query("select p.store.id, v.verdict, count(v) from DiscountVerdict v join v.product p group by p.store.id, v.verdict")
     List<Object[]> countVerdictsPerStore();
+
+    /** Sample Store reset only. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from DiscountVerdict v where v.product.id in (select p.id from Product p where p.store.id = :storeId)")
+    void deleteOfStore(@Param("storeId") Long storeId);
 
     /** Products whose latest verdict is a real one about a claimed discount, made after the given time (sale digest). */
     @Query("""

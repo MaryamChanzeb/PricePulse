@@ -6,6 +6,7 @@ import com.pricepulse.model.PriceObservation;
 import com.pricepulse.model.Product;
 import com.pricepulse.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -61,6 +62,15 @@ public interface PriceObservationRepository extends JpaRepository<PriceObservati
     /** Admin "Extension users": prices each user sent from the extension, and when they last sent one. */
     @Query("select o.user.id, count(o), max(o.observedAt) from PriceObservation o where o.user is not null group by o.user.id")
     List<Object[]> activityPerUser();
+
+    /** The Sample Store's own newest price (no shopper). */
+    Optional<PriceObservation> findFirstByProductAndUserIsNullAndStatusOrderByObservedAtDesc(Product product,
+                                                                                            ObservationStatus status);
+
+    /** Sample Store reset only. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from PriceObservation o where o.product.id in (select p.id from Product p where p.store.id = :storeId)")
+    void deleteOfStore(@Param("storeId") Long storeId);
 
     /** Rows of [product id, user id, last time that user's extension saw it], without users who watch the product. */
     @Query("""

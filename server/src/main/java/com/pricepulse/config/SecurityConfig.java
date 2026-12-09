@@ -9,6 +9,7 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -25,6 +26,7 @@ import java.io.IOException;
  * hiding a button in the page is never relied on.
  *
  *   /api/auth/signup, /api/auth/login   anyone
+ *   GET /api/sample-store               anyone (the made-up shop: sample data only)
  *   /api/admin/**                       ADMIN only   (a shopper gets 403 "Access denied for your role")
  *   /api/**                             SHOPPER only (the "Role" column of SDS 6)
  *   everything else                     public static files: dashboard pages and the Sample Store.
@@ -56,6 +58,7 @@ public class SecurityConfig {
                         // which was already checked; error pages are also internal. Let those steps through.
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/auth/signup", "/api/auth/login", "/api/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/sample-store").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").hasRole("SHOPPER")
                         .anyRequest().permitAll())

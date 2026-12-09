@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="White cotton kurta">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E7EEF0"/><stop offset="1" stop-color="#C9D8DB"/></linearGradient></defs>
+<rect width="400" height="400" fill="url(#bg)"/>
+<ellipse cx="200" cy="364" rx="110" ry="12" fill="#000" opacity=".13"/>
+<path d="M150 62l-54 26-42 138 36 12 30-74-10 190h180l-10-190 30 74 36-12-42-138-54-26c-28 16-72 16-100 0z" fill="#FBFAF5"/>
+<path d="M120 164l-10 190h22l6-190zM280 164l10 190h-22l-6-190z" fill="#E6E3D8"/>
+<path d="M154 60c28 14 64 14 92 0l4 12c-30 16-70 16-100 0z" fill="#E1DCCB"/>
+<path d="M190 78h20v112l-10 10-10-10z" fill="#ECE7D9" stroke="#CFC7B0" stroke-width="2"/>
+<g fill="#136F63"><circle cx="200" cy="98" r="4"/><circle cx="200" cy="124" r="4"/><circle cx="200" cy="150" r="4"/><circle cx="200" cy="176" r="4"/></g>
+<path d="M54 226l36 12M346 226l-36 12M132 300v54M268 300v54" stroke="#CFC7B0" stroke-width="3" fill="none"/>
+</svg>

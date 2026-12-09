@@ -14,6 +14,9 @@ import java.util.Locale;
 @Table(name = "stores")
 public class Store {
 
+    /** The Sample Store "Zaydan" (made-up shop, SAMPLE DATA): one fixed name, wherever the server runs. */
+    public static final String SAMPLE_DOMAIN = "zaydan.sample-store";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -49,6 +52,11 @@ public class Store {
     /** Admin switches the store off; its observations are then rejected (FR-11, FR-38). */
     public void disable() {
         this.supported = false;
+    }
+
+    /** Sample prices never count in the figures about real shops. */
+    public boolean isSampleStore() {
+        return SAMPLE_DOMAIN.equals(domain);
     }
 
     public Long getId() {

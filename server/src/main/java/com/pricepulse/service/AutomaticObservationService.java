@@ -144,6 +144,15 @@ public class AutomaticObservationService {
         return save(product, ObservationSource.TRACKER, read, now);
     }
 
+    /** A price the Sample Store set itself (SampleStoreService): saved at once, however recent the last one is. */
+    @Transactional
+    public Outcome recordSampleStore(Product product, PageProduct set, Instant now) {
+        if (!product.getStore().isSampleStore()) {
+            throw new IllegalArgumentException("Only for the Sample Store");
+        }
+        return save(product, ObservationSource.TRACKER, set, now);
+    }
+
     // ---------- store discovery ----------
 
     /** A product found through a new shop's sitemap: created if new (FR-14), then its price recorded. */

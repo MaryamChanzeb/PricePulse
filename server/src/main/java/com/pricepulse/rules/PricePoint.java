@@ -22,7 +22,8 @@ public record PricePoint(BigDecimal price, BigDecimal claimedOriginalPrice, bool
     public static PricePoint from(PriceObservation observation) {
         return new PricePoint(observation.getPrice(), observation.getClaimedOriginalPrice(),
                 observation.isDiscountBadgeShown(), observation.getObservedAt(),
-                observation.getSource() == ObservationSource.SHOPPER);
+                observation.getSource() == ObservationSource.SHOPPER
+                        || observation.getProduct().getStore().isSampleStore()); // set by the server itself: nothing is missed
     }
 
     /** True when the page showed a sale: a crossed-out price or a discount badge. */

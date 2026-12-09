@@ -217,6 +217,9 @@ public class ObservationService {
         if (host == null || scheme == null || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))) {
             throw new ValidationException("Invalid page address");
         }
+        if (uri.getPath() != null && uri.getPath().startsWith(SampleStoreCatalog.PATH)) {
+            return Store.SAMPLE_DOMAIN; // the Sample Store is its own shop, apart from the other pages of this server
+        }
         host = host.toLowerCase(Locale.ROOT);
         if (host.startsWith("www.")) {
             host = host.substring(4);

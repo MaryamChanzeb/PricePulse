@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Peshawari chappal">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F8EFE3"/><stop offset="1" stop-color="#E6D2B5"/></linearGradient></defs>
+<rect width="400" height="400" fill="url(#bg)"/>
+<ellipse cx="200" cy="298" rx="150" ry="12" fill="#000" opacity=".13"/>
+<path d="M66 258c-6-18 4-34 26-36 60-6 100 4 150 0 44-4 84-2 100 24 6 12 2 22-6 26H74c-4-2-6-8-8-14z" fill="#C89B66"/>
+<path d="M92 226c4-40 14-66 28-72 10 2 14 8 16 18-6 18-8 36-6 54z" fill="#5A2F16"/>
+<path d="M104 184c40-10 84 2 118 34l-18 8c-30-22-64-30-102-22z" fill="#6E3B1D"/><circle cx="118" cy="194" r="7" fill="#D8B26A"/>
+<path d="M170 226c14-44 42-66 70-68 34 6 74 36 92 76-10 8-26 8-38 4-20-18-36-26-54-26-18 2-30 8-40 16z" fill="#7C4522"/>
+<path d="M196 226c34-10 66-38 80-56l24 18c-18 22-40 40-66 52z" fill="#5A2F16"/>
+<path d="M214 178c32 8 62 28 84 60" fill="none" stroke="#A8683A" stroke-width="3" stroke-dasharray="7 6"/>
+<path d="M62 258h282c4 14-2 28-14 32H78c-12-4-18-18-16-32z" fill="#2B1A10"/><path d="M84 278h238" stroke="#4C3322" stroke-width="4" stroke-dasharray="12 8"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Blue linen shirt">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F1E8"/><stop offset="1" stop-color="#E2DAC5"/></linearGradient></defs>
+<rect width="400" height="400" fill="url(#bg)"/>
+<ellipse cx="200" cy="346" rx="115" ry="12" fill="#000" opacity=".13"/>
+<path d="M148 72l-58 28-40 92 48 26 20-38-4 156h172l-4-156 20 38 48-26-40-92-58-28-52 26z" fill="#86AFC7"/>
+<path d="M118 180l-4 156h20l4-150zM282 180l4 156h-20l-4-150z" fill="#6F99B2"/>
+<path d="M148 72l52 26-26 34-40-42zM252 72l-52 26 26 34 40-42z" fill="#A9C9DB"/>
+<path d="M200 98v238" stroke="#5C869F" stroke-width="3"/>
+<g fill="#FFF"><circle cx="207" cy="150" r="4"/><circle cx="207" cy="190" r="4"/><circle cx="207" cy="230" r="4"/><circle cx="207" cy="270" r="4"/><circle cx="207" cy="310" r="4"/></g>
+<path d="M228 168h40v34l-20 10-20-10z" fill="#7BA5BE" stroke="#5C869F" stroke-width="2"/>
+<path d="M50 192l48 26M350 192l-48 26" stroke="#5C869F" stroke-width="3"/>
+</svg>

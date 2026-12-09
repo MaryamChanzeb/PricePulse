@@ -198,6 +198,9 @@ public class ProductService {
             if (candidate.getId().equals(product.getId()) || candidate.getStore().getId().equals(product.getStore().getId())) {
                 continue; // same product, or the same store
             }
+            if (candidate.getStore().isSampleStore() != product.getStore().isSampleStore()) {
+                continue; // made-up prices must not support or contradict a real shop's price
+            }
             int similarity = similarityPercent(words, normalisedWords(candidate.getTitle()));
             if (similarity < MIN_SIMILARITY_PERCENT) {
                 continue;

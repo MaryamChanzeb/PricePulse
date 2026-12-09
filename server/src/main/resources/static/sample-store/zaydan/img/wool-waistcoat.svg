@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Charcoal wool waistcoat">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F1ECE6"/><stop offset="1" stop-color="#DACFC2"/></linearGradient></defs>
+<rect width="400" height="400" fill="url(#bg)"/>
+<ellipse cx="200" cy="350" rx="100" ry="12" fill="#000" opacity=".13"/>
+<path d="M142 58l-28 14c4 40-4 70-22 92l12 160 78 14 18-22 18 22 78-14 12-160c-18-22-26-52-22-92l-28-14-58 112z" fill="#3B4248"/>
+<path d="M142 58l58 112 58-112c-34 12-82 12-116 0z" fill="#8C2F39"/><path d="M152 62l48 92 48-92c-30 8-66 8-96 0z" fill="#A63E49"/>
+<path d="M92 164l12 160 24 4-8-172zM308 164l-12 160-24 4 8-172z" fill="#2B3136"/>
+<path d="M200 170v146" stroke="#20262B" stroke-width="3"/>
+<g fill="#C9A063"><circle cx="210" cy="186" r="5"/><circle cx="210" cy="212" r="5"/><circle cx="210" cy="238" r="5"/><circle cx="210" cy="264" r="5"/><circle cx="210" cy="290" r="5"/></g>
+<g stroke="#20262B" stroke-width="5" stroke-linecap="round"><path d="M128 262l44 6M272 262l-44 6M232 188l34-6"/></g><path d="M238 184l8-16 10 14z" fill="#F3FAF8"/>
+</svg>
