@@ -11,7 +11,7 @@ Instructor: Engr. Saad Mazhar Khan
 
 ## What it does
 - **Public landing page** at the site's address: what Price Pulse does, the three discount tricks it catches, a before-and-after sale example, a live preview of the sample store and how to install and connect the extension. No login is needed to read it; **Log in / Sign up** and **Get the extension** are in the navbar.
-- Reads the price on a shop's product page and on every product card you scroll past (Daraz built in; any other shop after you turn it on in the popup), with nothing to press, and shows a verdict next to the price: **Genuine Deal**, **Inflated Discount** (inflated "was" price, or price raised before the sale), **Permanent Sale**, or **Tracking** while the history is still short. During a sale it shows the price before the sale, any rise just before it and the sale price.
+- Reads the price on a shop's product page and on every product card you scroll past (on every shop from the start, Daraz, Shopify shops such as Outfitters, Saya, Sapphire, Ethnic and The Hanger, and shops whose product addresses end in a code and .html such as Khaadi; a shop can be turned off in the popup), with nothing to press, and shows a verdict next to the price: **Genuine Deal**, **Inflated Discount** (inflated "was" price, or price raised before the sale), **Permanent Sale**, or **Tracking** while the history is still short. During a sale it shows the price before the sale, any rise just before it and the sale price.
 - Keeps a shared price history built from what shoppers see, with checks against wrong prices (more than 60% change is held for an admin).
 - Lets shoppers watch products with a target price and sends **one** alert per price drop, live on the dashboard and as a number on the extension icon.
 - Says how sure each verdict is: **High** or **Medium confidence** (from history length, number of checks, other stores' prices and the size of the claimed discount) or **Early Tracking**.
@@ -85,7 +85,7 @@ Chrome Extension (Manifest V3, plain JavaScript; a local SQLite database per acc
    Wait for `Started PricePulseApplication`.
 3. Website: open **http://localhost:8080/** (the public landing page) and press **Log in** or **Sign up**.
 4. Extension: `chrome://extensions` > Developer mode > **Load unpacked** > choose the `extension/` folder
-   (press the reload arrow after every change). Chrome asks once, when the extension is added, to let it read the
+   (after an update the popup notices that the background part is older than its own files and reloads the extension once by itself). Chrome asks once, when the extension is added, to let it read the
    sites you visit: Price Pulse is then on for every shop at once, with no question per site. Pin it, then log in on the
    website: the extension is logged in with the same account by itself (or log in from the toolbar icon).
 
@@ -99,6 +99,7 @@ Chrome Extension (Manifest V3, plain JavaScript; a local SQLite database per acc
 | Sample Store **Power Bank 10000mAh** (after `seed-data.sql`) | Green "Early Tracking": discount looks fair so far |
 | Click **Watch Price & Track** on the badge or in the popup | "Watching - alert at ..." (target 5% below the price); one more alert when the product has enough history |
 | Any other shop's product page, no setup | Badge under the price within a few seconds; pages that build the price late are waited for (up to 8 s). Popup > This page > **Turn off for this site** leaves that shop alone |
+| A shop's category page, no setup (for example outfitters.com.pk/collections/men-t-shirts, pk.khaadi.com/new-in/, saya.pk/collections/all) | A small **Tracked** badge with a pulse icon in a free corner of each product picture, never over the name, price or the shop's own buttons; each card you scroll past is saved locally and sent to the server; Turn off for this site removes them |
 | Popup on a product page | Verdict, "Last 30 days" lowest / highest with a trend line, and "Other stores" with the same product's price |
 | Extension popup on a product page > Watch with a target above the price | "Watching..."; popup > **Watchlist** shows a summary; **Open full watchlist** opens http://localhost:8080/dashboard.html#watchlist already logged in |
 | Dashboard **Watchlist** | One card per product: now / target / 30-day lowest and highest, trend line with the target dashed (hover a point for its price), verdict or Early Tracking, Price history, Edit target, Compare stores, Remove; chips Near target / Triggered / Early tracking and the sort list change the cards; works on a phone |
@@ -180,7 +181,7 @@ The first and third of these are also buttons in the admin panel (**Check prices
    - the Sample Store pages are read and `pagesChecked` is above 0. Run it again at once: `pagesChecked` is 0
    (pages tried less than 5 hours ago are skipped). The automatic run writes `Price tracker: ... pages checked` in the server log.
 3. **Wayback lookup**: with the extension on, open a public product page that is new to Price Pulse, for example
-   `https://www.allbirds.com/products/mens-wool-runners` (turn the extension on for that site). The badge says
+   `https://www.allbirds.com/products/mens-wool-runners`. The badge says
    "Early Tracking"; about 10 s later the extension asks again and, if archived copies were found, the verdict
    uses the older prices. The product's page on the dashboard shows the added points. Or press it by hand:
    `Invoke-RestMethod http://localhost:8080/api/admin/products/<id>/archive-lookup -Method Post -Headers @{Authorization="Bearer $t"}`.
