@@ -131,9 +131,27 @@ async function init() {
     showLoginTab('login');
   }
   const ping = await pinging;
+  if (reloadIfOutdated(ping)) {
+    return;
+  }
   if (!ping.ok && ping.error === 'offline') {
     showOffline();
   }
+}
+
+// The background worker still runs older files (the extension was changed on disk but not reloaded): reload it once.
+function reloadIfOutdated(ping) {
+  const workerBuild = ping && (ping.build || (ping.data && ping.data.build));
+  if (workerBuild === PP_BUILD) {
+    return false;
+  }
+  const last = Number(localStorage.getItem('pp-reloaded-at') || 0);
+  if (Date.now() - last < 60000) {
+    return false; // reloaded a moment ago: never loop
+  }
+  localStorage.setItem('pp-reloaded-at', String(Date.now()));
+  chrome.runtime.reload();
+  return true;
 }
 
 // ---------- log in / sign up ----------

@@ -107,9 +107,9 @@ async function handlePing() {
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     await fetch(API_ORIGIN + '/favicon.png', { method: 'HEAD', cache: 'no-store', signal: controller.signal }); // tiny, no body
-    return success({ online: true });
+    return success({ online: true, build: PP_BUILD });
   } catch (networkError) {
-    return failure('offline', OFFLINE_MESSAGE);
+    return Object.assign(failure('offline', OFFLINE_MESSAGE), { build: PP_BUILD });
   } finally {
     clearTimeout(timer);
   }
@@ -730,12 +730,22 @@ async function handleGetSiteStatus(message) {
   return success({ supportedPage: true, host: host, enabled: !off.includes(host) });
 }
 
+// The shop's own domain without the part in front: pk.khaadi.com and www.khaadi.com -> khaadi.com,
+// www.daraz.com.pk -> daraz.com.pk (the last two parts, or three when the address ends like .com.pk or .co.uk).
+function shopDomain(host) {
+  const parts = host.split('.');
+  const keep = parts.length > 2 && parts[parts.length - 1].length === 2
+    && /^(com|co|org|net|gov|edu|ac)$/.test(parts[parts.length - 2]) ? 3 : 2;
+  return parts.slice(-keep).join('.');
+}
+
 async function handleEnableSite(message) {
   const host = pageHost(message.url);
   if (!host) {
     return failure('invalid', 'Open a shop page first.');
   }
-  const off = (await readDisabledSites()).filter((site) => site !== host);
+  // www.shop.pk, pk.shop.com and shop.com are one shop for the shopper: turning one on clears them all
+  const off = (await readDisabledSites()).filter((site) => shopDomain(site) !== shopDomain(host));
   await chrome.storage.local.set({ [DISABLED_SITES_KEY]: off });
   await readOpenTab(message.tabId);
   return success({ enabled: true, host: host });

@@ -32,7 +32,13 @@ class BaseAdapter {
   // ---- product cards in a shop's grid (cards.js); url is a URL object of the card's link ----
   // Is the link a product page? Most shops (Shopify, WooCommerce) use /products/<name> or /product/<name>.
   static isProductLink(url) {
-    return /^(?:\/collections\/[^/]+)?\/products?\/[^/]+\/?$/.test(url.pathname);
+    const path = url.pathname;
+    if (/^(?:\/collections\/[^/]+)?\/products?\/[^/]+\/?$/.test(path)) {
+      return true; // Shopify and WooCommerce: /products/name, /collections/men/products/name, /product/name
+    }
+    // Salesforce Commerce and Magento shops end the address with a product code and ".html":
+    // /floral-longline-kurta/1-26-450-A-D1.html. Category pages there have no code; account pages are never products.
+    return /\/[^/]*\d{3}[^/]*\.html?$/i.test(path) && !/(cart|checkout|account|login|search|wishlist)/i.test(path);
   }
 
   // The SKU the link itself shows, or null: then the server matches the card by its page address.

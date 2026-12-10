@@ -7,7 +7,8 @@
 //    never send a guess.
 // 3. When a card is scrolled into view, send it to background.js (in batches): saved in this browser, and recorded on
 //    the server when logged in, without pressing Watch and whether or not the product is on sale.
-// 4. Put a small "Price Pulse" badge in the card's corner; clicking it opens the history popover.
+// 4. Put a small "Price Pulse" badge on a free corner of the card's product picture (never on the title, the price, a
+//    sale label or a wishlist heart); clicking it opens the history popover.
 //
 // Work is done in idle time in small slices, and new cards (infinite scroll) are picked up after the page settles,
 // so scrolling is never slowed down. Every step is wrapped: a failure never breaks the shop page (SDS 8).
@@ -91,11 +92,13 @@ const PricePulseCards = (() => {
     return found;
   }
 
-  // Text length without <script> and <style> (some themes put scripts inside every card).
+  // Text length without <script> and <style> (some themes put scripts inside every card), and with every run of
+  // spaces and line breaks counted once (some shops indent their markup heavily, which is not text a shopper sees).
   function textLength(element) {
-    let length = element.textContent.length;
+    const squeeze = (text) => text.replace(/\s+/g, ' ').length;
+    let length = squeeze(element.textContent);
     for (const hidden of element.querySelectorAll('script, style, noscript, template')) {
-      length -= hidden.textContent.length;
+      length -= squeeze(hidden.textContent) - 1;
     }
     return length;
   }
@@ -378,8 +381,10 @@ const PricePulseCards = (() => {
     const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.textContent.trim()) {
-        continue;
+      const parent = node.parentElement;
+      if (!node.textContent.trim() || (parent && typeof parent.checkVisibility === 'function' &&
+          !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) {
+        continue; // hidden text (an "Add to basket" bar shown only on hover) does not take the place
       }
       range.selectNodeContents(node);
       for (const rect of range.getClientRects()) {
@@ -391,16 +396,161 @@ const PricePulseCards = (() => {
     return false;
   }
 
-  function addBadge(card, read) {
-    if (window.getComputedStyle(card).position === 'static') {
-      card.style.position = 'relative'; // the badge is placed in the card's corner
+  // ---------- where the badge goes ----------
+
+  // The card's main product picture: the largest visible image (at least 80 x 80 px).
+  function pictureOf(card) {
+    let best = null;
+    let bestArea = 0;
+    for (const image of card.querySelectorAll('img')) {
+      const box = image.getBoundingClientRect();
+      const area = box.width * box.height;
+      if (box.width >= 80 && box.height >= 80 && area > bestArea && visible(image)) {
+        best = image;
+        bestArea = area;
+      }
     }
+    return best;
+  }
+
+  // The card's picture, also when the shop keeps it outside the price block: then it is the picture inside a link to
+  // the same product, a few levels up (colour swatches link to other products, so the card itself stops below it).
+  // { image, area } where area holds both, or null.
+  function pictureFor(card, url) {
+    const own = pictureOf(card);
+    if (own) {
+      return { image: own, area: card };
+    }
+    let area = card.parentElement;
+    for (let level = 0; level < 5 && area && area !== document.body; level++, area = area.parentElement) {
+      for (const anchor of area.querySelectorAll('a[href]')) {
+        const link = anchor.querySelector('img') ? cardLink(anchor.getAttribute('href')) : null;
+        const image = link && link.url === url ? pictureOf(anchor) : null;
+        if (image) {
+          return { image: image, area: area };
+        }
+      }
+    }
+    return null;
+  }
+
+  // The outermost box around the picture that has the picture's size (the shop's image frame).
+  function frameOf(card, image) {
+    const box = image.getBoundingClientRect();
+    let frame = image.parentElement;
+    for (let element = frame; element && element !== card && card.contains(element); element = element.parentElement) {
+      const around = element.getBoundingClientRect();
+      if (Math.abs(around.width - box.width) > 8 || Math.abs(around.height - box.height) > 8) {
+        break;
+      }
+      frame = element;
+    }
+    return frame;
+  }
+
+  // Is the badge sitting on nothing but the picture? The page is asked what is drawn under the badge's middle and
+  // corners: a sale label, a heart, a button or text there means this corner is taken.
+  function onPictureOnly(badgeHost, image) {
+    const box = badgeHost.getBoundingClientRect();
+    const picture = image.getBoundingClientRect();
+    if (!box.width) {
+      return false;
+    }
+    const points = [[box.left + box.width / 2, box.top + box.height / 2], [box.left + 3, box.top + 3],
+      [box.right - 3, box.top + 3], [box.left + 3, box.bottom - 3], [box.right - 3, box.bottom - 3]];
+    for (const [x, y] of points) {
+      if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) {
+        continue; // outside the window: the page cannot say; the other points decide
+      }
+      const under = document.elementsFromPoint(x, y).find((element) => element !== badgeHost && !badgeHost.contains(element));
+      if (!under || under === image || under.tagName === 'IMG' || under.tagName === 'PICTURE' || under.contains(image)) {
+        continue;
+      }
+      const around = under.getBoundingClientRect();
+      const coversPicture = around.left <= picture.left + 2 && around.top <= picture.top + 2 &&
+        around.right >= picture.right - 2 && around.bottom >= picture.bottom - 2;
+      if (coversPicture && !under.textContent.trim()) {
+        continue; // a clear link or layer over the whole picture (many themes make the picture clickable that way)
+      }
+      return false;
+    }
+    return true;
+  }
+
+  const CORNERS = [['top', 'right'], ['top', 'left'], ['bottom', 'right'], ['bottom', 'left']];
+
+  function setCorner(badgeHost, corner) {
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      badgeHost.style.setProperty(side, corner.includes(side) ? '8px' : 'auto', 'important');
+    }
+  }
+
+  // Puts the badge on the first free corner of the picture (top right first: bottom corners are where shops show
+  // "Add to basket" on hover). Without a free corner or a picture, it gets its own line under the card's content.
+  function placeBadge(card, badgeHost, url) {
+    try {
+      const found = pictureFor(card, url);
+      if (found) {
+        const image = found.image;
+        const frame = frameOf(found.area, image);
+        if (window.getComputedStyle(frame).position === 'static') {
+          frame.style.position = 'relative';
+        }
+        badgeHost.style.setProperty('position', 'absolute', 'important');
+        badgeHost.style.setProperty('display', 'block', 'important');
+        badgeHost.style.setProperty('margin', '0', 'important');
+        frame.appendChild(badgeHost);
+        for (const corner of CORNERS) {
+          setCorner(badgeHost, corner);
+          if (onPictureOnly(badgeHost, image) && !coversContent(found.area, badgeHost)) {
+            badgeHost.style.setProperty('visibility', 'visible', 'important');
+            return;
+          }
+        }
+      }
+      card.appendChild(badgeHost);
+      badgeHost.style.setProperty('position', 'static', 'important');
+      badgeHost.style.setProperty('display', 'flex', 'important');
+      badgeHost.style.setProperty('justify-content', 'flex-end', 'important');
+      badgeHost.style.setProperty('margin', '6px 8px 8px', 'important');
+    } catch (unexpected) {
+      // keep it wherever it is
+    }
+    badgeHost.style.setProperty('visibility', 'visible', 'important');
+  }
+
+  // The badge is placed when its card first comes into view (the page can then say what is drawn where), and once
+  // more a moment later, after late pictures and labels have loaded.
+  let placeObserver = null;
+  const toPlace = new Map();          // card -> { badgeHost, url }
+
+  function onPlaceView(entries) {
+    for (const entry of entries) {
+      const waitingBadge = entry.isIntersecting ? toPlace.get(entry.target) : null;
+      if (waitingBadge) {
+        const { badgeHost, url } = waitingBadge;
+        placeObserver.unobserve(entry.target);
+        toPlace.delete(entry.target);
+        placeBadge(entry.target, badgeHost, url);
+        setTimeout(() => {
+          const found = badgeHost.isConnected ? pictureFor(entry.target, url) : null;
+          const stillFree = found && badgeHost.parentElement !== entry.target && onPictureOnly(badgeHost, found.image) &&
+            !coversContent(found.area, badgeHost);
+          if (badgeHost.isConnected && !stillFree) {
+            placeBadge(entry.target, badgeHost, url);
+          }
+        }, 1500);
+      }
+    }
+  }
+
+  function addBadge(card, read) {
     const badgeHost = host('card');
-    // Bottom right: under the price and the colour swatches, where cards usually have empty space.
     badgeHost.style.setProperty('position', 'absolute', 'important');
-    badgeHost.style.setProperty('bottom', '8px', 'important');
+    badgeHost.style.setProperty('top', '8px', 'important');
     badgeHost.style.setProperty('right', '8px', 'important');
     badgeHost.style.setProperty('z-index', '5', 'important');
+    badgeHost.style.setProperty('visibility', 'hidden', 'important'); // shown once it has a free place
     const shadow = badgeHost.attachShadow({ mode: 'closed' });
     const css = document.createElement('style');
     css.textContent =
@@ -430,16 +580,12 @@ const PricePulseCards = (() => {
       openHistory(button, { url: read.url, productId: productId, title: read.title, price: read.price,
         was: read.was, currency: read.currency, onProductPage: false });
     });
+    if (window.getComputedStyle(card).position === 'static') {
+      card.style.position = 'relative';
+    }
     card.appendChild(badgeHost);
-    requestAnimationFrame(() => {
-      if (badgeHost.isConnected && coversContent(card, badgeHost)) {
-        // No free corner in this card: give the badge its own line under the card's content instead.
-        badgeHost.style.setProperty('position', 'static', 'important');
-        badgeHost.style.setProperty('display', 'flex', 'important');
-        badgeHost.style.setProperty('justify-content', 'flex-end', 'important');
-        badgeHost.style.setProperty('margin', '6px 8px 8px', 'important');
-      }
-    });
+    toPlace.set(card, { badgeHost: badgeHost, url: read.url });
+    placeObserver.observe(card);
     if (!badges.has(read.url)) {
       badges.set(read.url, []);
     }
@@ -457,7 +603,7 @@ const PricePulseCards = (() => {
         } else if (result && result.count > 1) {
           label.textContent = result.count + ' prices';
         } else {
-          label.textContent = loggedIn ? 'Tracking' : 'Saved';
+          label.textContent = 'Tracked'; // saved on this computer, and on the account when signed in
         }
       }
     });
@@ -763,6 +909,7 @@ const PricePulseCards = (() => {
     adapterClass = AdapterClass;
     send = sendToBackground;
     viewObserver = new IntersectionObserver(onView, { threshold: 0.2 });
+    placeObserver = new IntersectionObserver(onPlaceView, { threshold: 0.6 });
     window.addEventListener('pagehide', () => { // leaving the page: do not lose the cards just seen
       if (queue.length > 0) {
         send({ type: 'RECORD_CARDS', pageUrl: window.location.origin + window.location.pathname, cards: queue.splice(0, BATCH_SIZE) });
