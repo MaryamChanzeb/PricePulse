@@ -4,8 +4,8 @@
 //   1. schema.org "Product" inside <script type="application/ld+json">   (read first)
 //   2. microdata: itemprop="price", itemprop="sku", itemprop="name"
 //   3. Open Graph / product meta tags: product:price:amount, og:title, og:image
-// GenericAdapter reads those, so one class covers many shops. It is used only on sites the shopper
-// turned on in the popup (privacy, NFR-03). Like every adapter it returns null when it is not sure.
+// GenericAdapter reads those, so one class covers many shops. It runs on every site except the ones the shopper
+// turned off in the popup (NFR-03); only a product page is ever sent. Like every adapter it returns null when it is not sure.
 
 class GenericAdapter extends BaseAdapter {
   // Last in the adapter list: it handles any web page that the store-specific adapters do not.

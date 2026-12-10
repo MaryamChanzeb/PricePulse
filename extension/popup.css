@@ -159,8 +159,6 @@ main { padding: 12px 14px; }
 .pp-compare li { padding: 5px 0; }
 .pp-cheaper { color: #166534; font-weight: 700; }
 
-.pp-all-shops { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--pp-border); }
-.pp-all-shops .pp-hint { margin-top: 6px; }
 
 .pp-error {
   margin: 10px 0 0;

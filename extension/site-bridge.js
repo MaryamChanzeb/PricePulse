@@ -8,6 +8,10 @@
   const FROM_PAGE = 'pricepulse-site';
   const FROM_EXTENSION = 'pricepulse-extension';
 
+  // Tells the page at once that the extension is installed, so it waits for an answer even while Chrome is still
+  // waking the extension's background worker (that can take a few seconds after Chrome starts).
+  document.documentElement.dataset.pricepulseExtension = chrome.runtime.getManifest().version;
+
   window.addEventListener('message', (event) => {
     const message = event.data;
     if (event.source !== window || event.origin !== window.location.origin || !message || message.source !== FROM_PAGE

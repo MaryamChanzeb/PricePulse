@@ -4,7 +4,7 @@
 //   { ok: true,  data: ... }
 //   { ok: false, error: 'offline' | 'auth' | 'invalid', message: 'text for the user' }
 
-importScripts('config.js', 'localStore.js', 'tracker.js'); // API_ORIGIN; PPLocal (this browser's history); PPTracker
+importScripts('config.js', 'vendor/sqljs/sql-wasm.js', 'localStore.js', 'tracker.js'); // API_ORIGIN; SQLite (sql.js); PPLocal (this account's local SQLite store); PPTracker
 const API_BASE = API_ORIGIN + '/api';
 const REQUEST_TIMEOUT_MS = 5000;
 const SESSION_KEY = 'session';
@@ -27,11 +27,14 @@ async function readSession() {
   return stored[SESSION_KEY] || null;
 }
 
+// The local SQLite store follows the account in the session, so pending local changes are written first.
 async function saveSession(session) {
+  await PPLocal.flush().catch(() => {});
   await chrome.storage.local.set({ [SESSION_KEY]: session });
 }
 
 async function clearSession() {
+  await PPLocal.flush().catch(() => {});
   await chrome.storage.local.remove(SESSION_KEY);
 }
 
@@ -103,7 +106,7 @@ async function handlePing() {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    await fetch(API_ORIGIN + '/', { method: 'GET', signal: controller.signal });
+    await fetch(API_ORIGIN + '/favicon.png', { method: 'HEAD', cache: 'no-store', signal: controller.signal }); // tiny, no body
     return success({ online: true });
   } catch (networkError) {
     return failure('offline', OFFLINE_MESSAGE);
@@ -121,8 +124,8 @@ async function handleGetSession() {
 }
 
 async function handleLogout() {
+  await PPLocal.removePreference(NOTIFY_KEY).catch(() => {});
   await clearSession();
-  await chrome.storage.local.remove(NOTIFY_KEY);
   await chrome.action.setBadgeText({ text: '' });
   return success({ loggedIn: false });
 }
@@ -174,6 +177,30 @@ async function finishLogin(reply) {
 
 // FR-07, FR-09, FR-22: content.js read a product page; send it to the server and return the verdict.
 // The price is always saved in this browser; nothing is sent while the shopper is logged out.
+// Speed: the same product at the same price, seen again soon (a reload, the back button, a second tab), is answered
+// from memory instead of asking the server again. The server would only keep the first price anyway (FR-12).
+const OBSERVE_CACHE_MS = 10 * 60 * 1000;
+const INSIGHTS_CACHE_MS = 2 * 60 * 1000;
+const MAX_CACHED = 300;
+const observeCache = new Map();   // account|url|price|was -> { at, data }
+const insightsCache = new Map();  // account|productId -> { at, data }
+
+function cached(map, key, maxAge) {
+  const hit = map.get(key);
+  if (hit && Date.now() - hit.at < maxAge) {
+    return hit.data;
+  }
+  map.delete(key);
+  return null;
+}
+
+function remember(map, key, data) {
+  map.set(key, { at: Date.now(), data: data });
+  if (map.size > MAX_CACHED) {
+    map.delete(map.keys().next().value); // the oldest entry
+  }
+}
+
 async function handleObserve(message, sender) {
   const observation = message.observation;
   if (!observation || !observation.url || !observation.sku || !observation.price) {
@@ -184,6 +211,15 @@ async function handleObserve(message, sender) {
   const session = await readSession();
   if (!session || !session.token) {
     return failure('auth', 'Please log in to Price Pulse.');
+  }
+  const cacheKey = [session.email, observation.url, Number(observation.price), Number(observation.claimedOriginalPrice) || ''].join('|');
+  const known = cached(observeCache, cacheKey, OBSERVE_CACHE_MS);
+  if (known) {
+    const answer = Object.assign({}, known, { duplicate: true });
+    if (sender && sender.tab && sender.tab.id !== undefined) {
+      await chrome.storage.session.set({ ['tab-' + sender.tab.id]: answer });
+    }
+    return success(answer);
   }
   const reply = await apiRequest('/observations', {
     method: 'POST',
@@ -205,6 +241,7 @@ async function handleObserve(message, sender) {
     refreshUnreadBadge(); // this price may have reached someone's target: check for new alerts now
   }
   if (reply.ok && reply.data) {
+    remember(observeCache, cacheKey, reply.data);
     await linkLocally(observation.url, reply.data.productId, reply.data.verdict && reply.data.verdict.verdict);
   }
   return reply;
@@ -349,9 +386,13 @@ async function handleWatch(message) {
   if (!Number.isFinite(target) || target <= 0) {
     return failure('invalid', 'Target price must be greater than zero');
   }
-  return apiRequest('/watchlist', {
+  const reply = await apiRequest('/watchlist', {
     method: 'POST', auth: true, body: { productId: message.productId, targetPrice: target }
   });
+  if (reply.ok) {
+    await PPLocal.saveWatchItem(reply.data).catch(() => {});
+  }
+  return reply;
 }
 
 // "Set price alert": one click from the badge or the popup, only for an alert at a target 5% below the current price (or
@@ -380,6 +421,7 @@ async function handleWatchTrack(message) {
     method: 'POST', auth: true, body: { productId: message.productId, targetPrice: target }
   });
   if (reply.ok) {
+    await PPLocal.saveWatchItem(reply.data).catch(() => {});
     return success({ item: reply.data, targetPrice: target });
   }
   return reply;
@@ -390,6 +432,12 @@ async function handleGetProductInsights(message) {
   if (!message.productId) {
     return failure('invalid', 'No product.');
   }
+  const session = await readSession();
+  const cacheKey = (session ? session.email : '') + '|' + message.productId;
+  const known = cached(insightsCache, cacheKey, INSIGHTS_CACHE_MS);
+  if (known) {
+    return success(known);
+  }
   const id = encodeURIComponent(message.productId);
   const [history, compare] = await Promise.all([
     apiRequest('/products/' + id + '/history?days=30', { auth: true }),
@@ -398,15 +446,34 @@ async function handleGetProductInsights(message) {
   if (!history.ok) {
     return history;
   }
-  return success({ history: history.data, compare: compare.ok ? compare.data : [] });
+  const data = { history: history.data, compare: compare.ok ? compare.data : [] };
+  remember(insightsCache, cacheKey, data);
+  return success(data);
 }
 
+// The server's watchlist is copied into this account's local SQLite store; when the server cannot be reached, the
+// last copy is shown instead (reply.cached = time of the copy).
 async function handleGetWatchlist() {
-  return apiRequest('/watchlist', { auth: true });
+  const reply = await apiRequest('/watchlist', { auth: true });
+  if (reply.ok) {
+    await PPLocal.saveWatchlist(reply.data || []).catch(() => {});
+    return reply;
+  }
+  if (reply.error === 'offline' && (await readSession())) {
+    const copy = await PPLocal.watchlist().catch(() => null);
+    if (copy && copy.savedAt) {
+      return Object.assign(success(copy.items), { cached: copy.savedAt });
+    }
+  }
+  return reply;
 }
 
 async function handleRemoveWatch(message) {
-  return apiRequest('/watchlist/' + encodeURIComponent(message.itemId), { method: 'DELETE', auth: true });
+  const reply = await apiRequest('/watchlist/' + encodeURIComponent(message.itemId), { method: 'DELETE', auth: true });
+  if (reply.ok) {
+    await PPLocal.removeWatchItem(message.itemId).catch(() => {});
+  }
+  return reply;
 }
 
 async function handleGetNotifications() {
@@ -489,16 +556,16 @@ async function handleRefreshBadge() {
 // also shown as a Chrome notification, so the shopper sees them with the popup closed. Each alert is shown once;
 // alerts from before this login are not shown again (they are in the Alerts tab).
 
-const NOTIFY_KEY = 'desktopNotifications'; // { since: login time in ms, shown: [notification ids] }
+const NOTIFY_KEY = 'desktopNotifications'; // preference of the account: { since: login time in ms, shown: [notification ids] }
 const MAX_SHOWN_IDS = 200;
 const MAX_POPUPS_AT_ONCE = 3;
 
 async function startDesktopNotifications() {
-  await chrome.storage.local.set({ [NOTIFY_KEY]: { since: Date.now(), shown: [] } });
+  await PPLocal.setPreference(NOTIFY_KEY, { since: Date.now(), shown: [] });
 }
 
 async function showNewAlerts() {
-  const stored = (await chrome.storage.local.get(NOTIFY_KEY))[NOTIFY_KEY];
+  const stored = await PPLocal.getPreference(NOTIFY_KEY);
   if (!stored) {
     await startDesktopNotifications(); // logged in before this version: show alerts from now on
     return;
@@ -513,7 +580,7 @@ async function showNewAlerts() {
     return;
   }
   const shown = stored.shown.concat(fresh.map((alert) => alert.id)).slice(-MAX_SHOWN_IDS);
-  await chrome.storage.local.set({ [NOTIFY_KEY]: { since: stored.since, shown: shown } });
+  await PPLocal.setPreference(NOTIFY_KEY, { since: stored.since, shown: shown });
   if (fresh.length > MAX_POPUPS_AT_ONCE) {
     chrome.notifications.create('pp-alerts-' + Date.now(), {
       type: 'basic', iconUrl: 'icons/icon128.png', title: 'Price Pulse: ' + fresh.length + ' new alerts',
@@ -601,179 +668,110 @@ async function handleOpenDashboard(message) {
   return openDashboard(message && message.section);
 }
 
-// ---------- any shop: sites the shopper turned on ----------
-// Daraz and the Sample Store are built in (manifest.json). For any other shop the shopper presses
-// "Turn on for this site" in the popup; Chrome asks permission for THAT site only, and the reading
-// scripts are then added to it. Nothing runs on sites the shopper did not turn on (FR-08, NFR-03).
+// ---------- any shop: on everywhere, unless the shopper turned a site off ----------
+// The reading scripts are declared for every web page in manifest.json, so Price Pulse works on any shop at once,
+// without a question per site. Nothing is sent from a page without a product (FR-08). In the popup the shopper can
+// turn one site off; its host name is kept in "disabledSites" and content.js leaves that site alone.
 
-const SITES_KEY = 'enabledSites';
-const SITE_SCRIPT_ID = 'price-pulse-sites';
-const ALL_SHOPS = 'https://*/*';      // "Turn on for all shops": every web page; only product pages are ever sent
-const ALL_SHOPS_HTTP = 'http://*/*';  // the few shops without https
+const DISABLED_SITES_KEY = 'disabledSites';
+const OLD_SITES_KEY = 'enabledSites';                 // per-site permissions of older versions
+const OLD_SITE_SCRIPT_ID = 'price-pulse-sites';       // their dynamically registered scripts
 const CONTENT_FILES = ['adapters/BaseAdapter.js', 'adapters/DarazAdapter.js', 'adapters/SampleStoreAdapter.js',
   'adapters/GenericAdapter.js', 'cards.js', 'content.js'];
+// Sites that are never shops (also left out in manifest.json).
+const NEVER_SHOPS = /(^|\.)(google\.com|youtube\.com|facebook\.com|instagram\.com|linkedin\.com|wikipedia\.org|github\.com|office\.com)$|^web\.whatsapp\.com$|^outlook\.live\.com$/;
 
-// "https://www.outfitters.com.pk/products/x" -> "https://www.outfitters.com.pk/*"
-function sitePattern(pageUrl) {
+function pageHost(pageUrl) {
   try {
     const url = new URL(pageUrl);
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-      return null;
-    }
-    return url.protocol + '//' + url.hostname + '/*';
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.hostname.toLowerCase() : null;
   } catch (notAUrl) {
     return null;
   }
 }
 
-function isBuiltInSite(pageUrl) {
+function isPricePulseSite(pageUrl) {
   try {
-    const url = new URL(pageUrl);
-    return url.hostname === 'www.daraz.pk' || url.hostname === 'daraz.pk' ||
-      (url.hostname === 'localhost' && url.port === '8080');
+    return new URL(pageUrl).origin === API_ORIGIN;
   } catch (notAUrl) {
     return false;
   }
 }
 
-async function readEnabledSites() {
-  const stored = await chrome.storage.local.get(SITES_KEY);
-  return Array.isArray(stored[SITES_KEY]) ? stored[SITES_KEY] : [];
+async function readDisabledSites() {
+  const stored = await chrome.storage.local.get(DISABLED_SITES_KEY);
+  return Array.isArray(stored[DISABLED_SITES_KEY]) ? stored[DISABLED_SITES_KEY] : [];
 }
 
-// Registers the reading scripts for every turned-on site that Chrome still has permission for.
-async function registerSiteScripts() {
-  const sites = await readEnabledSites();
-  const allowed = [];
-  for (const pattern of sites) {
-    if (await chrome.permissions.contains({ origins: [pattern] })) {
-      allowed.push(pattern);
-    }
+// Runs the reading scripts in a tab that is already open (they are declared for new pages only).
+async function readOpenTab(tabId) {
+  if (tabId === undefined || tabId === null) {
+    return;
   }
-  const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [SITE_SCRIPT_ID] });
-  if (existing.length > 0) {
-    await chrome.scripting.unregisterContentScripts({ ids: [SITE_SCRIPT_ID] });
-  }
-  if (allowed.length > 0) {
-    await chrome.scripting.registerContentScripts([{
-      id: SITE_SCRIPT_ID,
-      matches: allowed.includes(ALL_SHOPS) ? allowed.filter((p) => p === ALL_SHOPS || p === ALL_SHOPS_HTTP) : allowed,
-      // Daraz and the Sample Store already have their built-in script (manifest.json)
-      excludeMatches: ['https://www.daraz.pk/*', 'http://localhost/*'],
-      js: CONTENT_FILES, runAt: 'document_idle', persistAcrossSessions: true
-    }]);
-  }
-}
-
-async function allShopsOn() {
-  const sites = await readEnabledSites();
-  return sites.includes(ALL_SHOPS) && await chrome.permissions.contains({ origins: [ALL_SHOPS] });
-}
-
-// Called by the popup after Chrome granted "all websites".
-async function handleEnableAllShops(message) {
-  if (!(await chrome.permissions.contains({ origins: [ALL_SHOPS] }))) {
-    return failure('invalid', 'Permission for all shops was not given.');
-  }
-  const sites = await readEnabledSites();
-  for (const pattern of [ALL_SHOPS, ALL_SHOPS_HTTP]) {
-    if (!sites.includes(pattern) && await chrome.permissions.contains({ origins: [pattern] })) {
-      sites.push(pattern);
-    }
-  }
-  await chrome.storage.local.set({ [SITES_KEY]: sites });
-  await registerSiteScripts();
-  if (message.tabId !== undefined && message.tabId !== null && message.url && sitePattern(message.url) &&
-      !isBuiltInSite(message.url)) {
-    const [check] = await chrome.scripting.executeScript({ target: { tabId: message.tabId }, func: () => window.__pricePulseLoaded === true });
+  try {
+    const [check] = await chrome.scripting.executeScript({ target: { tabId: tabId }, func: () => window.__pricePulseLoaded === true });
     if (!check || check.result !== true) {
-      await chrome.scripting.executeScript({ target: { tabId: message.tabId }, files: CONTENT_FILES });
+      await chrome.scripting.executeScript({ target: { tabId: tabId }, files: CONTENT_FILES });
     }
+  } catch (cannotScript) {
+    // a page Chrome protects (Web Store, settings) or a tab that was closed: nothing to read there
   }
-  return success({ allShops: true });
-}
-
-async function handleDisableAllShops() {
-  const sites = (await readEnabledSites()).filter((site) => site !== ALL_SHOPS && site !== ALL_SHOPS_HTTP);
-  await chrome.storage.local.set({ [SITES_KEY]: sites });
-  await chrome.permissions.remove({ origins: [ALL_SHOPS, ALL_SHOPS_HTTP] });
-  await registerSiteScripts();
-  return success({ allShops: false });
 }
 
 async function handleGetSiteStatus(message) {
-  if (isBuiltInSite(message.url)) {
-    return success({ builtIn: true });
-  }
-  const pattern = sitePattern(message.url);
-  if (!pattern) {
+  const host = pageHost(message.url);
+  if (!host || isPricePulseSite(message.url)) {
     return success({ supportedPage: false });
   }
-  const sites = await readEnabledSites();
-  const allShops = await allShopsOn();
-  const siteOn = sites.includes(pattern) && await chrome.permissions.contains({ origins: [pattern] });
-  const httpAllowed = message.url.startsWith('https://') ||
-    (sites.includes(ALL_SHOPS_HTTP) && await chrome.permissions.contains({ origins: [ALL_SHOPS_HTTP] }));
-  const enabled = siteOn || (allShops && httpAllowed);
-  return success({ supportedPage: true, pattern: pattern, host: new URL(message.url).hostname,
-    enabled: enabled, allShops: allShops });
+  if (NEVER_SHOPS.test(host)) {
+    return success({ supportedPage: false, neverShop: true, host: host });
+  }
+  const off = await readDisabledSites();
+  return success({ supportedPage: true, host: host, enabled: !off.includes(host) });
 }
 
-// Called by the popup AFTER Chrome granted permission for the site (the popup asks, because only a click may ask).
 async function handleEnableSite(message) {
-  const pattern = sitePattern(message.url);
-  if (!pattern || !(await chrome.permissions.contains({ origins: [pattern] }))) {
-    return failure('invalid', 'Permission for this site was not given.');
+  const host = pageHost(message.url);
+  if (!host) {
+    return failure('invalid', 'Open a shop page first.');
   }
-  const sites = await readEnabledSites();
-  if (!sites.includes(pattern)) {
-    sites.push(pattern);
-    await chrome.storage.local.set({ [SITES_KEY]: sites });
-  }
-  await registerSiteScripts();
-  // Read the page that is open right now, without a reload.
-  if (message.tabId !== undefined && message.tabId !== null) {
-    const [check] = await chrome.scripting.executeScript({
-      target: { tabId: message.tabId }, func: () => window.__pricePulseLoaded === true
-    });
-    if (!check || check.result !== true) {
-      await chrome.scripting.executeScript({ target: { tabId: message.tabId }, files: CONTENT_FILES });
-    }
-  }
-  return success({ enabled: true });
+  const off = (await readDisabledSites()).filter((site) => site !== host);
+  await chrome.storage.local.set({ [DISABLED_SITES_KEY]: off });
+  await readOpenTab(message.tabId);
+  return success({ enabled: true, host: host });
 }
 
 async function handleDisableSite(message) {
-  const pattern = sitePattern(message.url);
-  if (!pattern) {
+  const host = pageHost(message.url);
+  if (!host) {
     return failure('invalid', 'This is not a web page.');
   }
-  const sites = (await readEnabledSites()).filter((site) => site !== pattern);
-  await chrome.storage.local.set({ [SITES_KEY]: sites });
-  await chrome.permissions.remove({ origins: [pattern] });
-  await registerSiteScripts();
-  return success({ enabled: false });
+  const off = await readDisabledSites();
+  if (!off.includes(host)) {
+    off.push(host);
+    await chrome.storage.local.set({ [DISABLED_SITES_KEY]: off });
+  }
+  if (message.tabId !== undefined && message.tabId !== null) {
+    chrome.tabs.reload(message.tabId).catch(() => {}); // the open page drops the badges
+  }
+  return success({ enabled: false, host: host });
 }
 
-chrome.runtime.onInstalled.addListener(() => { registerSiteScripts(); });
-chrome.permissions.onRemoved.addListener(() => { registerSiteScripts(); });
-
-// Chrome may close the popup while it shows the permission question, so the site is also
-// turned on here, as soon as Chrome reports the new permission.
-chrome.permissions.onAdded.addListener(async (added) => {
-  const sites = await readEnabledSites();
-  let changed = false;
-  for (const origin of added.origins || []) {
-    if (origin !== API_ORIGIN + '/*' && !sites.includes(origin)) {
-      sites.push(origin);
-      changed = true;
+// Older versions asked a permission per site and registered their own scripts; the manifest covers every site now.
+async function removeOldSiteScripts() {
+  try {
+    const old = await chrome.scripting.getRegisteredContentScripts({ ids: [OLD_SITE_SCRIPT_ID] });
+    if (old.length > 0) {
+      await chrome.scripting.unregisterContentScripts({ ids: [OLD_SITE_SCRIPT_ID] });
     }
+    await chrome.storage.local.remove(OLD_SITES_KEY);
+  } catch (ignored) {
+    // nothing registered
   }
-  if (changed) {
-    await chrome.storage.local.set({ [SITES_KEY]: sites });
-  }
-  await registerSiteScripts();
-});
+}
+
+chrome.runtime.onInstalled.addListener(() => { removeOldSiteScripts(); });
+chrome.runtime.onStartup.addListener(() => { removeOldSiteScripts(); });
 
 // Usage time for the admin dashboard: a shop tab reports about once a minute while the shopper really uses it.
 // Only for a logged-in shopper; nothing is kept when logged out or offline.
@@ -859,9 +857,7 @@ const HANDLERS = {
   OPEN_DASHBOARD: handleOpenDashboard,
   GET_SITE_STATUS: handleGetSiteStatus,
   ENABLE_SITE: handleEnableSite,
-  DISABLE_SITE: handleDisableSite,
-  ENABLE_ALL_SHOPS: handleEnableAllShops,
-  DISABLE_ALL_SHOPS: handleDisableAllShops
+  DISABLE_SITE: handleDisableSite
 };
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -874,7 +870,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     .then(sendResponse)
     .catch((unexpected) => {
       console.error('Price Pulse background error', unexpected);
-      sendResponse(failure('invalid', 'Something went wrong in Price Pulse.'));
+      sendResponse(failure('invalid', 'Price Pulse could not finish this (' + ((unexpected && unexpected.message) || 'unknown error') + '). Close this window and try again.'));
     });
   return true; // keep the reply channel open until the async handler finishes
 });

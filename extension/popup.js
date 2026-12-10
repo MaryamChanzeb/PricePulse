@@ -84,10 +84,29 @@ function sendToBackground(message) {
   });
 }
 
+// FR-42 offline view. A logged-in shopper also sees the watchlist copy kept in this account's local SQLite store.
+function showOffline() {
+  showView('view-offline');
+  const box = byId('offline-watchlist');
+  box.hidden = true;
+  sendToBackground({ type: 'GET_WATCHLIST' }).then((reply) => {
+    if (!reply.ok || !reply.cached) {
+      return;
+    }
+    const items = reply.data || [];
+    const saved = new Date(reply.cached).toLocaleString();
+    box.textContent = items.length === 0
+      ? 'No price alerts were saved on this computer (copy of ' + saved + ').'
+      : 'Saved on this computer (' + saved + '): ' + items.slice(0, 5).map((item) => item.title + ', target ' + item.targetPrice).join('; ')
+        + (items.length > 5 ? ' and ' + (items.length - 5) + ' more.' : '.');
+    box.hidden = false;
+  }).catch(() => {});
+}
+
 // Shared handling of a failed reply: offline view, back to login, or a message.
 function handleFailure(reply) {
   if (reply.error === 'offline') {
-    showView('view-offline');
+    showOffline();
   } else if (reply.error === 'auth') {
     showView('view-login');
     showLoginTab('login');
@@ -99,26 +118,21 @@ function handleFailure(reply) {
 
 // ---------- start-up ----------
 
+// The saved login is shown at once; whether the server answers is checked at the same time, and the offline view
+// replaces the account only if it does not (FR-42). The popup no longer waits for the server before it shows anything.
 async function init() {
   showView('view-loading');
-
-  const ping = await sendToBackground({ type: 'PING' });
-  if (!ping.ok) {
-    if (ping.error === 'offline') {
-      showView('view-offline'); // FR-42
-    } else {
-      showView('view-login');
-      showError(ping.message);
-    }
-    return;
-  }
-
+  const pinging = sendToBackground({ type: 'PING' });
   const session = await sendToBackground({ type: 'GET_SESSION' });
   if (session.ok && session.data.loggedIn) {
-    await showAccount(session.data);
+    showAccount(session.data);
   } else {
     showView('view-login'); // FR-09: ask to log in before anything is sent
     showLoginTab('login');
+  }
+  const ping = await pinging;
+  if (!ping.ok && ping.error === 'offline') {
+    showOffline();
   }
 }
 
@@ -145,7 +159,7 @@ async function handleAuthReply(reply) {
     return;
   }
   if (reply.error === 'offline') {
-    showView('view-offline');
+    showOffline();
     return;
   }
   showError(reply.message); // e.g. "Invalid email or password" or "This email is already registered"
@@ -379,18 +393,14 @@ function drawTrend(prices) {
   svg.appendChild(line);
 }
 
-// ---------- any shop: turn Price Pulse on or off for the current site ----------
+// ---------- any shop: Price Pulse is on everywhere; one site can be turned off ----------
 
 async function showSiteState() {
   const message = byId('site-message');
   const on = byId('btn-site-on');
   const off = byId('btn-site-off');
-  const hint = byId('site-hint');
   on.hidden = true;
   off.hidden = true;
-  hint.hidden = true;
-  byId('all-shops-box').hidden = true;
-  byId('btn-all-off').hidden = true;
   siteState = null;
   if (!currentTab || !currentTab.url) {
     message.textContent = "Open a shop's product page to see its verdict.";
@@ -398,89 +408,51 @@ async function showSiteState() {
   }
   const reply = await sendToBackground({ type: 'GET_SITE_STATUS', url: currentTab.url });
   if (!reply.ok) {
-    message.textContent = reply.message;
+    message.textContent = "Open a shop's product page to see its verdict.";
     return;
   }
   siteState = reply.data;
-  if (siteState.builtIn) {
-    message.textContent = 'Open a product page on this shop to see its verdict.';
-  } else if (!siteState.supportedPage) {
-    message.textContent = "Open a shop's product page to see its verdict.";
+  if (!siteState.supportedPage) {
+    message.textContent = siteState.neverShop
+      ? siteState.host + ' is not a shop, so Price Pulse does not read it.'
+      : "Open a shop's product page to see its verdict.";
   } else if (siteState.enabled) {
-    message.textContent = 'Price Pulse is on for ' + (siteState.allShops ? 'all shops' : siteState.host) +
+    message.textContent = 'Price Pulse is on for ' + siteState.host +
       '. Open a product page here. If no badge appears, Price Pulse could not find one clear price on this page.';
-    off.hidden = siteState.allShops; // a single site cannot be turned off while "all shops" is on
+    off.hidden = false;
   } else {
-    message.textContent = 'Price Pulse is off for ' + siteState.host + '. Turn it on to check discounts on this shop.';
+    message.textContent = 'You turned Price Pulse off for ' + siteState.host + '.';
     on.hidden = false;
-    hint.hidden = false;
   }
-  byId('all-shops-box').hidden = !!siteState.allShops || siteState.builtIn || !siteState.supportedPage;
-  byId('btn-all-off').hidden = !siteState.allShops;
 }
 
-// "Turn on for all shops": one Chrome question for all https websites.
-function onAllShopsOn() {
+// No Chrome question is needed: the extension may already read every shop (manifest.json).
+async function onSiteOn() {
+  if (!currentTab) {
+    return;
+  }
   const tab = currentTab;
-  chrome.permissions.request({ origins: ['https://*/*', 'http://*/*'] }, async (granted) => {
-    if (chrome.runtime.lastError || !granted) {
-      showError('Price Pulse was not turned on for all shops: permission was not given.');
-      return;
-    }
-    const reply = await sendToBackground({ type: 'ENABLE_ALL_SHOPS', url: tab ? tab.url : null, tabId: tab ? tab.id : null });
-    if (!reply.ok) {
-      showError(reply.message);
-      return;
-    }
-    byId('site-message').textContent = 'Turned on for all shops. Checking this page...';
-    byId('all-shops-box').hidden = true;
-    byId('btn-site-on').hidden = true;
-    byId('site-hint').hidden = true;
-    setTimeout(loadPageVerdict, 3000);
-  });
-}
-
-async function onAllShopsOff() {
-  const reply = await sendToBackground({ type: 'DISABLE_ALL_SHOPS' });
+  const reply = await sendToBackground({ type: 'ENABLE_SITE', url: tab.url, tabId: tab.id });
   if (!reply.ok) {
     showError(reply.message);
     return;
   }
-  await showSiteState();
-}
-
-// Must ask Chrome straight away inside the click (Chrome only shows the question after a user action).
-function onSiteOn() {
-  if (!siteState || !siteState.pattern) {
-    return;
-  }
-  const tab = currentTab;
-  chrome.permissions.request({ origins: [siteState.pattern] }, async (granted) => {
-    if (chrome.runtime.lastError || !granted) {
-      showError('Price Pulse was not turned on: permission was not given.');
-      return;
-    }
-    const reply = await sendToBackground({ type: 'ENABLE_SITE', url: tab.url, tabId: tab.id });
-    if (!reply.ok) {
-      showError(reply.message);
-      return;
-    }
-    byId('site-message').textContent = 'Turned on. Checking this page...';
-    byId('btn-site-on').hidden = true;
-    byId('site-hint').hidden = true;
-    setTimeout(loadPageVerdict, 3000);
-  });
+  hideError();
+  byId('site-message').textContent = 'Turned on for ' + reply.data.host + '. Checking this page...';
+  byId('btn-site-on').hidden = true;
+  setTimeout(loadPageVerdict, 2500);
 }
 
 async function onSiteOff() {
   if (!currentTab) {
     return;
   }
-  const reply = await sendToBackground({ type: 'DISABLE_SITE', url: currentTab.url });
+  const reply = await sendToBackground({ type: 'DISABLE_SITE', url: currentTab.url, tabId: currentTab.id });
   if (!reply.ok) {
     showError(reply.message);
     return;
   }
+  hideError();
   await showSiteState();
 }
 
@@ -652,8 +624,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   byId('btn-site-on').addEventListener('click', onSiteOn);
   byId('btn-site-off').addEventListener('click', onSiteOff);
-  byId('btn-all-on').addEventListener('click', onAllShopsOn);
-  byId('btn-all-off').addEventListener('click', onAllShopsOff);
   linkShowPassword('login-show-password', 'login-password');
   linkShowPassword('signup-show-password', 'signup-password');
   init();

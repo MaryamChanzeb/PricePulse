@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Price Pulse",
-  "version": "1.0.0",
-  "description": "Tells you if a store discount is real, and alerts you when a watched product reaches your target price.",
+  "version": "1.1.0",
+  "description": "Tells you if a store discount is real on every shop you visit, and alerts you when a watched product reaches your target price.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -17,19 +17,47 @@
     "notifications"
   ],
   "host_permissions": [
-    "http://localhost:8080/*"
-  ],
-  "optional_host_permissions": [
+    "http://localhost:8080/*",
     "https://*/*",
     "http://*/*"
   ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
   "background": {
     "service_worker": "background.js"
   },
   "content_scripts": [
     {
       "matches": [
-        "https://www.daraz.pk/*",
+        "https://*/*",
+        "http://*/*"
+      ],
+      "exclude_matches": [
+        "http://localhost:8080/*",
+        "*://*.google.com/*",
+        "*://*.youtube.com/*",
+        "*://*.facebook.com/*",
+        "*://*.instagram.com/*",
+        "*://web.whatsapp.com/*",
+        "*://*.linkedin.com/*",
+        "*://*.wikipedia.org/*",
+        "*://*.github.com/*",
+        "*://outlook.live.com/*",
+        "*://*.office.com/*"
+      ],
+      "js": [
+        "adapters/BaseAdapter.js",
+        "adapters/DarazAdapter.js",
+        "adapters/SampleStoreAdapter.js",
+        "adapters/GenericAdapter.js",
+        "cards.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
         "http://localhost:8080/sample-store/*"
       ],
       "js": [

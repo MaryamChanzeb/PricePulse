@@ -7,7 +7,7 @@
 //     once a day, a few pages per run, only on shops it has permission for, and without the shopper's cookies.
 //     These prices stay in this browser.
 //
-// Loaded by background.js with importScripts(); uses PPLocal, apiRequest and readSession.
+// Loaded by background.js with importScripts(); uses PPLocal, apiRequest, readSession and readDisabledSites.
 
 const PPTracker = (() => {
   'use strict';
@@ -105,6 +105,7 @@ const PPTracker = (() => {
 
   async function readPages(loggedIn) {
     const due = await PPLocal.dueProducts(Date.now() - DUE_MS, loggedIn);
+    const turnedOff = new Set(await readDisabledSites()); // the shopper turned these sites off in the popup
     const busyShops = new Set();
     let read = 0;
     let saved = 0;
@@ -113,8 +114,7 @@ const PPTracker = (() => {
         break;
       }
       const page = new URL(product.url);
-      if (busyShops.has(page.host) ||
-          !(await chrome.permissions.contains({ origins: [page.protocol + '//' + page.hostname + '/*'] }))) {
+      if (busyShops.has(page.host) || turnedOff.has(page.hostname.toLowerCase())) {
         continue;
       }
       if (read > 0) {

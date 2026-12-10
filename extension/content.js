@@ -1,4 +1,5 @@
-// Price Pulse content script (SDS 3.4). Runs only on the pages listed in manifest.json (FR-08).
+// Price Pulse content script (SDS 3.4). Runs on every web page (manifest.json) except a few sites that are never shops
+// and the sites the shopper turned off in the popup ("disabledSites"). Nothing happens on a page without products (FR-08).
 //
 // 1. Pick the adapter for this site (polymorphism: every adapter is used through the BaseAdapter methods).
 // 2. Read the product (waiting with a MutationObserver for pages that build themselves with JavaScript).
@@ -54,7 +55,13 @@
     return null;
   }
 
+  // Usage time is counted only on pages where Price Pulse found a product or product cards, never on other sites.
+  let shopPage = false;
+
   function sendToBackground(message) {
+    if (message.type === 'RECORD_CARDS' || message.type === 'OBSERVE') {
+      shopPage = true;
+    }
     return new Promise((resolve) => {
       try {
         chrome.runtime.sendMessage(message, (reply) => {
@@ -497,11 +504,35 @@
     const now = Date.now();
     const seconds = Math.round((now - lastTick) / 1000);
     lastTick = now;
-    if (document.visibilityState === 'visible' && document.hasFocus() && now - lastInput <= USAGE_IDLE_MS) {
+    if (shopPage && document.visibilityState === 'visible' && document.hasFocus() && now - lastInput <= USAGE_IDLE_MS) {
       sendToBackground({ type: 'ACTIVE_TIME', seconds: Math.min(seconds, 120) });
     }
   }, USAGE_TICK_MS);
 
-  checkPage();
-  setInterval(checkPage, URL_CHECK_MS);
+  // A site the shopper turned off in the popup is left alone completely; when it is turned on again, the page is
+  // read at once, without a reload.
+  let started = false;
+  function start() {
+    if (started) {
+      return;
+    }
+    started = true;
+    checkPage();
+    setInterval(checkPage, URL_CHECK_MS);
+  }
+  const isOff = (list) => Array.isArray(list) && list.includes(window.location.hostname);
+  try {
+    chrome.storage.local.get('disabledSites').then((stored) => {
+      if (!isOff(stored.disabledSites)) {
+        start();
+      }
+    }, start);
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes.disabledSites && !isOff(changes.disabledSites.newValue)) {
+        start();
+      }
+    });
+  } catch (extensionReloaded) {
+    // the extension was reloaded: this page keeps working without Price Pulse
+  }
 })();

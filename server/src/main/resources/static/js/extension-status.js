@@ -19,8 +19,8 @@
     text.textContent = detail;
   }
 
-  async function check() {
-    const status = await PPExtension.status();
+  async function check(first) {
+    const status = first ? await PPExtension.synced : await PPExtension.status();
     connect.hidden = true;
     help.hidden = false;
     if (!status) {
@@ -28,7 +28,8 @@
       return;
     }
     if (status.loggedIn && status.email && status.email.toLowerCase() === email.toLowerCase()) {
-      show('ready', 'Extension connected', 'Tracking as ' + email + '. Alerts are e-mailed from pricepulse.pk@gmail.com.');
+      show('ready', status.autoConnected ? 'Extension connected to your account' : 'Extension connected',
+        'Tracking as ' + email + (status.autoConnected ? ', logged in from this website. ' : '. ') + 'Alerts are e-mailed from pricepulse.pk@gmail.com.');
       help.hidden = true;
       return;
     }
@@ -48,5 +49,5 @@
       PP.toast((reply && reply.message) || 'Please try again.', 'warning', 'Not connected');
     }
   });
-  check();
+  check(true);
 })();
