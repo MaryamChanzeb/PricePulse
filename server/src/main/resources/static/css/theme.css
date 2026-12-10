@@ -950,3 +950,26 @@ body { background-color: #F2F8F7; }
 .pp-ext-status[data-state="ready"] .pp-ext-dot { background: #16A34A; box-shadow: 0 0 0 4px rgba(22, 163, 74, .18); }
 .pp-ext-status[data-state="half"] { border-color: rgba(217, 119, 6, .35); background: #FFFBEB; }
 .pp-ext-status[data-state="half"] .pp-ext-dot { background: #F59E0B; box-shadow: 0 0 0 4px rgba(245, 158, 11, .2); }
+
+/* compare stores: side panel with a full table (the grid cards never grow when a comparison opens) */
+.pp-compare-drawer.offcanvas-end { --bs-offcanvas-width: min(780px, 100vw); }
+.pp-compare-drawer .offcanvas-header { border-bottom: 1px solid rgba(15, 118, 110, .12); gap: 12px; }
+.pp-compare-drawer .offcanvas-title { font-weight: 800; color: var(--pp-teal-dark); line-height: 1.3; }
+.pp-compare-drawer .offcanvas-body { padding: 20px 24px; }
+.pp-compare-table { font-size: .95rem; }
+.pp-compare-table thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: #64748B; font-weight: 700; border-bottom-width: 1px; white-space: nowrap; }
+.pp-compare-table td { padding-top: .7rem; padding-bottom: .7rem; }
+.pp-compare-store { max-width: 260px; }
+.pp-compare-table .pp-best td { background: #ECFDF5; }
+.pp-compare-table .pp-best td:first-child { box-shadow: inset 3px 0 0 #16A34A; }
+.pp-compare-table .pp-best-badge { white-space: nowrap; }
+#compare-results > .col { display: flex; }
+#compare-results > .col > .pp-result-card { width: 100%; }
+@media (max-width: 575.98px) {
+  .pp-compare-drawer .offcanvas-body { padding: 14px 12px; }
+  .pp-compare-store { max-width: 150px; }
+  /* phone: the green row already marks the best price, so the badge and last-seen columns are left out */
+  .pp-compare-table th:nth-child(3), .pp-compare-table td:nth-child(3),
+  .pp-compare-table th:nth-child(5), .pp-compare-table td:nth-child(5) { display: none; }
+  .pp-compare-table td, .pp-compare-table th { padding-left: .35rem; padding-right: .35rem; }
+}

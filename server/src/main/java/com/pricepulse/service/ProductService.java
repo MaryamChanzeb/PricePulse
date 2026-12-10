@@ -172,6 +172,8 @@ public class ProductService {
      * GET /api/products/{id}/compare: the same product at OTHER stores, cheapest first.
      * Titles are compared word by word ("normalised": lower case, no punctuation, filler words removed);
      * two titles match when at least half of all their different words are shared (Jaccard similarity).
+     * One row per store: when a store has several matching listings (colours, sizes, copies of one page), only the
+     * closest match is kept, the cheaper one when two match equally well.
      */
     public List<ComparisonResponse> compare(Long productId) {
         return compare(find(productId));
@@ -193,7 +195,7 @@ public class ProductService {
             }
         }
 
-        List<ComparisonResponse> result = new ArrayList<>();
+        Map<Long, ComparisonResponse> bestPerStore = new LinkedHashMap<>();
         for (Product candidate : candidates.values()) {
             if (candidate.getId().equals(product.getId()) || candidate.getStore().getId().equals(product.getStore().getId())) {
                 continue; // same product, or the same store
@@ -210,12 +212,22 @@ public class ProductService {
             if (latest.isEmpty()) {
                 continue;
             }
-            result.add(new ComparisonResponse(candidate.getId(), candidate.getTitle(), candidate.getStore().getName(),
-                    candidate.getStore().getCurrency(), candidate.getUrl(), latest.get().getPrice(),
-                    latest.get().getObservedAt(), similarity));
+            ComparisonResponse row = new ComparisonResponse(candidate.getId(), candidate.getTitle(),
+                    candidate.getStore().getName(), candidate.getStore().getCurrency(), candidate.getUrl(),
+                    latest.get().getPrice(), latest.get().getObservedAt(), similarity);
+            bestPerStore.merge(candidate.getStore().getId(), row, ProductService::closerMatch);
         }
+        List<ComparisonResponse> result = new ArrayList<>(bestPerStore.values());
         result.sort(Comparator.comparing(ComparisonResponse::latestPrice));
         return result.size() > MAX_COMPARISONS ? result.subList(0, MAX_COMPARISONS) : result;
+    }
+
+    /** Of two listings at one store, the closer title match; at the same match, the cheaper one. */
+    static ComparisonResponse closerMatch(ComparisonResponse a, ComparisonResponse b) {
+        if (a.similarityPercent() != b.similarityPercent()) {
+            return a.similarityPercent() > b.similarityPercent() ? a : b;
+        }
+        return a.latestPrice().compareTo(b.latestPrice()) <= 0 ? a : b;
     }
 
     /** The most products one search returns. */

@@ -93,6 +93,28 @@ class ProductComparisonTest {
     }
 
     @Test
+    void oneRowPerStoreWithTheClosestMatchThenTheCheapest() {
+        Store outfitters = store(1, "Outfitters");
+        Store hanger = store(2, "Hanger");
+        Product original = product(10, outfitters, "Sleeveless Cable Knit Sweater");
+        Product close = product(11, hanger, "Sleeveless Cable Knit Sweater Red");
+        Product closeCopy = product(12, hanger, "Sleeveless Cable Knit Sweater Red");
+        Product looser = product(13, hanger, "Cable Knit Sweater");
+        when(productRepository.findById(10L)).thenReturn(Optional.of(original));
+        when(productRepository.findTop100ByTitleContainingIgnoreCase(anyString()))
+                .thenReturn(List.of(original, close, closeCopy, looser));
+        latestPrice(close, "6800");
+        latestPrice(closeCopy, "6500");
+        latestPrice(looser, "5500");
+
+        List<ComparisonResponse> result = service.compare(10L);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).productId()).isEqualTo(12L);
+        assertThat(result.get(0).latestPrice()).isEqualByComparingTo("6500");
+    }
+
+    @Test
     void productWithoutAnyPriceAtTheOtherStoreIsLeftOut() {
         Store daraz = store(1, "Daraz");
         Store other = store(2, "Other");

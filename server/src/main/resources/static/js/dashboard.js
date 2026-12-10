@@ -353,7 +353,8 @@
     edit.setAttribute('aria-label', 'Edit the target price of ' + item.title);
     const compare = PP.el('button', 'btn btn-glass', 'Compare stores');
     compare.type = 'button';
-    compare.setAttribute('aria-expanded', 'false');
+    compare.setAttribute('aria-haspopup', 'dialog');
+    compare.setAttribute('aria-controls', 'pp-compare-drawer');
     const remove = PP.el('button', 'btn btn-quiet-danger', 'Remove');
     remove.type = 'button';
     remove.setAttribute('aria-label', 'Remove ' + item.title + ' from your watchlist');
@@ -375,21 +376,10 @@
       }));
     });
 
-    // Expandable "Compare stores": the same product at other stores, best price highlighted.
-    const expand = PP.el('div', 'pp-expand');
-    const expandInner = PP.el('div');
-    expand.appendChild(expandInner);
-    const compareId = 'compare-' + item.id;
-    expand.id = compareId;
-    compare.setAttribute('aria-controls', compareId);
+    // "Compare stores": the same product at other stores, in the side panel (the card keeps its size).
     compare.addEventListener('click', () => {
-      const open = !expand.classList.contains('open');
-      expand.classList.toggle('open', open);
-      compare.setAttribute('aria-expanded', String(open));
-      if (open && !expandInner.firstChild) {
-        PPCompare.load(expandInner, { productId: item.productId, title: item.title, storeName: item.storeName,
-          price: item.currentPrice, url: item.url });
-      }
+      PPCompare.open({ productId: item.productId, title: item.title, storeName: item.storeName,
+        price: item.currentPrice, url: item.url });
     });
 
     remove.addEventListener('click', async () => {
@@ -407,7 +397,7 @@
       }
     });
 
-    box.append(head, prices, status, trend, actions, expand, editArea);
+    box.append(head, prices, status, trend, actions, editArea);
     column.appendChild(box);
     return column;
   }
@@ -595,23 +585,14 @@
     history.href = 'product.html?id=' + encodeURIComponent(product.productId);
     const compare = PP.el('button', 'btn btn-pp', 'Compare stores');
     compare.type = 'button';
-    compare.setAttribute('aria-expanded', 'false');
+    compare.setAttribute('aria-haspopup', 'dialog');
+    compare.setAttribute('aria-controls', 'pp-compare-drawer');
     actions.append(history, compare);
-    const expand = PP.el('div', 'pp-expand');
-    const inner = PP.el('div');
-    expand.appendChild(inner);
-    expand.id = 'result-compare-' + product.productId;
-    compare.setAttribute('aria-controls', expand.id);
     compare.addEventListener('click', () => {
-      const open = !expand.classList.contains('open');
-      expand.classList.toggle('open', open);
-      compare.setAttribute('aria-expanded', String(open));
-      if (open && !inner.firstChild) {
-        PPCompare.load(inner, { productId: product.productId, title: product.title, storeName: product.storeName,
-          price: product.latestPrice, url: product.url });
-      }
+      PPCompare.open({ productId: product.productId, title: product.title, storeName: product.storeName,
+        price: product.latestPrice, url: product.url, lastSeen: product.lastSeen });
     });
-    box.append(head, priceLine, actions, expand);
+    box.append(head, priceLine, actions);
     column.appendChild(box);
     return column;
   }
