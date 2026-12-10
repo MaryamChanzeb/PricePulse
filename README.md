@@ -18,24 +18,24 @@ Instructor: Engr. Saad Mazhar Khan
 - Dashboard with five views, switched without reloading: **Home** ("Is that discount real?" check, how it works, live market snapshot, workflow), **Watchlist** (filters All / Near target / Triggered / Early tracking, sorting, CSV export), **Compare**, **Alerts** (filters, e-mail status) and **Sample store** (test pages with the verdict each should get). Addresses `dashboard.html#home`, `#watchlist`, `#compare`, `#alerts`, `#store`.
 - Dashboard **Compare** view: search every tracked product (or paste a page address), filter by verdict (Genuine Deals, Inflated Discounts, Permanent Sales, Early Tracking) and store, sort by lowest price, and open "Compare stores" with the **Best price** marked.
 - **E-mail alerts** from `pricepulse.pk@gmail.com`: when a watched product reaches its target, or its price history settles the verdict (Genuine Deal or Inflated Discount, or a later change between them), the shopper also gets an e-mail with the prices, the 30-day lowest and highest, the verdict and links back to the dashboard. Each outcome is e-mailed once. Without the mail password the server writes each e-mail to its log instead (`[Email Alert -> user from pricepulse.pk@gmail.com]`). Locally, put `pricepulse.mail.password=<app password>` in the git-ignored `server/src/main/resources/application-local.properties`. Note: Render's free plan blocks outgoing SMTP (ports 25, 465, 587), so e-mail from an online server needs a paid Render instance.
-- **Admin portal**: KPI cards (shoppers, active extension users, tracked products, price observations, flagged prices, supported stores), an **Extension users** table (masked address, last extension activity, prices sent, products watched, status), flagged-price moderation, store management and the summary per store.
+- **Admin portal**: a sidebar with **Dashboard** (key figures: shoppers, active today, products viewed, usage time, flagged prices, with charts), **Extension users** (masked address, usage time, last activity, products viewed, status), **Flagged prices** (approve or reject) and the **Sample Store** sale simulator. Stores and the summary per store are still in the admin API (`/api/admin/stores`, `/api/admin/summary`), not in the portal.
 - **+ Add by link**: paste a product page's address on the dashboard; the server reads the page and adds it to the watchlist, without the extension.
 - Exports the watchlist and a product's price history as CSV, and copies or shares a short "deal card" with the verdict.
 
 ## Technology
 Java 17, Spring Boot 3.5, Spring Data JPA, Spring Security (BCrypt, JWT), PostgreSQL on Supabase, JUnit 5, Mockito.
-Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScript, Bootstrap 5, Chart.js.
+Chrome Extension (Manifest V3, plain JavaScript; a local SQLite database per account, run in the browser with sql.js / WebAssembly). Dashboard: HTML, CSS, JavaScript, Bootstrap 5, Chart.js.
 
 ## Folder structure
 - `server/` Spring Boot application (`Dockerfile` to put it online): `controller`, `service`, `repository`, `model`, `rules`, `exception`, `security`, `config`, `dto`; the dashboard and the Sample Store test pages are in `src/main/resources/static/`
-- `extension/` Chrome extension: `config.js` (server address), `manifest.json`, `background.js`, `content.js`, `adapters/`, `popup.*`
+- `extension/` Chrome extension: `config.js` (server address), `manifest.json`, `background.js`, `content.js`, `adapters/`, `popup.*`, `localStore.js` (local SQLite database per account), `tracker.js`, `vendor/sqljs/` (SQLite as WebAssembly, MIT licence)
 - `database/` `schema.sql`, `seed.sql`, `seed_sample_history.sql` (labelled SAMPLE DATA for the Sample Store), `migrate-tracker.sql`, `test-history.sql` (SAMPLE DATA for five real products)
 - `docs/` proposal, SRS, SDS, wireframes, test table, refactoring, `api.md` (every REST endpoint)
 
 ## How it works (workflow)
 
 ```
- Shopper opens a product page (daraz.pk, any shop turned on in the popup, or the local Sample Store)
+ Shopper opens a product page (any shop, unless the shopper turned that site off in the popup, or the local Sample Store)
         |
         v
  content.js picks the store adapter - DarazAdapter, SampleStoreAdapter, or GenericAdapter for any other shop
@@ -85,8 +85,9 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
    Wait for `Started PricePulseApplication`.
 3. Website: open **http://localhost:8080/** (the public landing page) and press **Log in** or **Sign up**.
 4. Extension: `chrome://extensions` > Developer mode > **Load unpacked** > choose the `extension/` folder
-   (press the reload arrow after every change). Pin it, then either log in from the toolbar icon or press
-   **Connect to my account** on the landing page or the dashboard (the box turns green when it is connected).
+   (press the reload arrow after every change). Chrome asks once, when the extension is added, to let it read the
+   sites you visit: Price Pulse is then on for every shop at once, with no question per site. Pin it, then log in on the
+   website: the extension is logged in with the same account by itself (or log in from the toolbar icon).
 
 ### Check that it works
 | Check | What you should see |
@@ -97,7 +98,7 @@ Chrome Extension (Manifest V3, plain JavaScript). Dashboard: HTML, CSS, JavaScri
 | Sample Store **Bluetooth Speaker Mini** (after `seed-data.sql`) | Orange "Early Tracking": discount looks suspicious, "Tracking · day 1", "Also at Sample Store 2: Rs 3,099" |
 | Sample Store **Power Bank 10000mAh** (after `seed-data.sql`) | Green "Early Tracking": discount looks fair so far |
 | Click **Watch Price & Track** on the badge or in the popup | "Watching - alert at ..." (target 5% below the price); one more alert when the product has enough history |
-| Any other shop's product page: popup > This page > **Turn on for this site** (or **Turn on for all shops**) > Allow | Badge under the price within a few seconds; pages that build the price late are waited for (up to 8 s) |
+| Any other shop's product page, no setup | Badge under the price within a few seconds; pages that build the price late are waited for (up to 8 s). Popup > This page > **Turn off for this site** leaves that shop alone |
 | Popup on a product page | Verdict, "Last 30 days" lowest / highest with a trend line, and "Other stores" with the same product's price |
 | Extension popup on a product page > Watch with a target above the price | "Watching..."; popup > **Watchlist** shows a summary; **Open full watchlist** opens http://localhost:8080/dashboard.html#watchlist already logged in |
 | Dashboard **Watchlist** | One card per product: now / target / 30-day lowest and highest, trend line with the target dashed (hover a point for its price), verdict or Early Tracking, Price history, Edit target, Compare stores, Remove; chips Near target / Triggered / Early tracking and the sort list change the cards; works on a phone |
@@ -127,8 +128,17 @@ so use a second account (for example a second Chrome profile) to trigger an aler
 | `/sample-store/zaydan/` | everyone | The made-up shop used to show a fake sale live |
 
 All private data comes from `/api`, which needs a login (shopper) or the admin role. The extension's `site-bridge.js` runs
-only on Price Pulse's own pages: it tells the page whether the extension is installed and connected, and connects it to the
-logged-in shopper after the server has confirmed the login.
+only on Price Pulse's own pages: it tells the page whether the extension is installed and connected. When a shopper is
+logged in on the website and the extension is logged out or uses another account, the page connects it by itself; the
+extension first checks the login with the server.
+
+**Compare stores** opens a side panel with Store, Current price, Best price, Match, Last seen and Open, cheapest first.
+The server keeps one listing per store (the closest title match, the cheaper one on a tie), and the page drops copies of
+the same listing.
+
+**Speed:** the popup shows the saved login and the page's verdict at once and checks the server at the same time. The same
+product at the same price seen again within 10 minutes (a reload, the back button) is answered from memory instead of a new
+request, and the popup's history and other-store prices for a product are kept for 2 minutes.
 
 ## Automatic price collection (tracker)
 
@@ -212,9 +222,9 @@ and the sale price, next to the discount the store claims.
 **Price alerts are optional.** Setting a target only adds an alert. A sale on a product you only looked at is reported in one
 e-mail a day at most, with up to 5 products (`SEEN_ALERTS_ENABLED=false` turns this off).
 
-**In the browser** (`extension/tracker.js`): every 3 hours while Chrome is open, the extension copies the newest prices from
+**In the browser** (`extension/localStore.js`, `extension/tracker.js`): the extension keeps a local SQLite database for each account (`pricepulse-local-<hash of the e-mail>.sqlite`, or `pricepulse-local-guest.sqlite` while logged out), so two people on one browser profile never see each other's data. It has four tables: `products` and `points` (the local price history, at most 120 prices per product and 3,000 products), `watch_items` (a copy of your price alerts, shown in the popup when the server is offline) and `preferences` (this account's settings, such as which alerts were already shown). SQLite runs as WebAssembly (sql.js 1.13, in `extension/vendor/sqljs/`), and the file is kept in the browser's storage. Nothing in it is sent to the server; a history from an older version is moved in once. Every 3 hours while Chrome is open, the extension copies the newest prices from
 the server. Products seen while logged out are read by the extension itself, up to 15 pages per run, without cookies, only on
-shops you turned on.
+shops you did not turn off.
 
 With enough history every rule runs; when several match, the first in this list wins:
 
@@ -257,9 +267,9 @@ The server runs anywhere that runs a Docker image (Render, Railway, Fly.io); the
 
    `PORT` is set by the host. The image never contains `application-local.properties`.
 2. **Extension** - in `extension/config.js` set `API_ORIGIN` to the server's address (for example
-   `https://price-pulse.onrender.com`), add the same address followed by `/*` to `host_permissions` in
-   `extension/manifest.json`, change `http://localhost:8080/*` in the `site-bridge.js` entry of `content_scripts` to the same
-   address (this lets the website see and connect the extension), and reload the extension. The popup's "Open dashboard" link follows `API_ORIGIN`.
+   `https://price-pulse.onrender.com`), in `extension/manifest.json` replace every
+   `http://localhost:8080` (`host_permissions`, the Sample Store entry, the excluded Price Pulse site and the `site-bridge.js`
+   entry of `content_scripts`) with the same address (this lets the website see and connect the extension), and reload the extension. The popup's "Open dashboard" link follows `API_ORIGIN`.
 3. **Check** - open `<address>/api/health` (should say `"database":"UP"`; set it as the host's health check path),
    then the address itself (dashboard), log in from the popup, open a product page.
 
@@ -278,12 +288,13 @@ Taken on the Sample Store test pages (SAMPLE DATA) with a local test database.
 
 | | |
 |---|---|
+| ![Landing page](docs/screenshots/landing.png) Public landing page, no login needed | ![Sample Store during a sale](docs/screenshots/sample-store-sale.png) Sample Store during a sale |
 | ![Genuine Deal badge](docs/screenshots/badge-genuine.png) Genuine Deal | ![Inflated Discount badge](docs/screenshots/badge-inflated.png) Inflated Discount |
-| ![Permanent Sale badge](docs/screenshots/badge-perpetual.png) Permanent Sale | ![Early Tracking badge](docs/screenshots/badge-early.png) Early Tracking on a new product |
+| ![Permanent Sale badge](docs/screenshots/badge-perpetual.png) Permanent Sale | ![Price before the sale](docs/screenshots/badge-popover.png) Popover: the price before the sale, the raised price and the sale price |
 | ![Popup](docs/screenshots/popup.png) Popup: verdict, last 30 days, other stores, Watch | ![Popup offline](docs/screenshots/popup-offline.png) Popup when the server is stopped (FR-42) |
 | ![Dashboard](docs/screenshots/dashboard.png) Dashboard: watchlist cards | ![Dashboard alerts](docs/screenshots/dashboard-alerts.png) Dashboard: alerts feed |
 | ![Watchlist card on a phone](docs/screenshots/dashboard-phone-card.png) Dashboard on a phone | ![Product page](docs/screenshots/product.png) Product page: chart with lowest/highest, verdict with confidence, best price |
 | ![Popup watchlist summary](docs/screenshots/popup-watchlist.png) Popup: watchlist summary | ![Popup alerts](docs/screenshots/popup-alerts.png) Popup: alerts |
-| ![Admin panel](docs/screenshots/admin.png) Admin: key figures and extension users | ![Compare tab](docs/screenshots/dashboard-compare.png) Dashboard: Compare tab with filters |
-| ![Home](docs/screenshots/dashboard-home.png) Dashboard: Home | ![Stores](docs/screenshots/admin-stores.png) Admin: stores, with Find products |
-| ![Badge on a real shop](docs/screenshots/badge-outfitters.png) Badge on a real shop (Outfitters) | |
+| ![Home](docs/screenshots/dashboard-home.png) Dashboard: Home | ![Compare tab](docs/screenshots/dashboard-compare.png) Dashboard: Compare tab with filters |
+| ![Admin dashboard](docs/screenshots/admin.png) Admin portal: key figures | ![Extension users](docs/screenshots/admin-users.png) Admin portal: extension users with usage time |
+| ![Sale simulator](docs/screenshots/admin-sample-store.png) Admin portal: Sample Store sale simulator | ![Tracking on a real shop](docs/screenshots/badge-outfitters.png) Tracking without a click on a real shop (Outfitters) |

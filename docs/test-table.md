@@ -181,3 +181,20 @@ On 30 Nov 2026 the test shop and its products were renamed to "Sample Store" and
 | T172 | Security | As T171 | A page script sends a forged token to the extension | Refused; extension keeps its login | "Your login has ended"; login unchanged | Pass | 10 Dec 2026 |
 | T173 | Layout | Headless Chromium, admin, 1440, 1100 and 390 px wide | Extension users table | All columns visible or the table scrolls; nothing cut off | As expected | Pass | 10 Dec 2026 |
 | T174 | All | mvn package | Full test suite | 0 failures | 262 tests, 0 failures | Pass | 10 Dec 2026 |
+| T175 | Extension | Headless Chromium, extension service worker | Open the local store | SQLite engine loads from the extension | SQLite 3.49.1 | Pass | 10 Dec 2026 |
+| T176 | Extension | As T175, an IndexedDB history of the older version | Open the account's store | Products and prices moved into SQLite; old database deleted | 1 product, 2 prices moved; old database gone | Pass | 10 Dec 2026 |
+| T177 | Extension | As T175, accounts A, B and logged out | Save history, watchlist copy and a preference as A; read as B and as guest | B and guest see nothing of A | Empty stores for B and guest | Pass | 10 Dec 2026 |
+| T178 | Extension | As T177 | Close and open Chrome | Every account keeps its own data | A: 2 products, 3 prices, 1 alert; B: 1 product | Pass | 10 Dec 2026 |
+| T179 | FR-42 | As T175, server stopped, logged in as A | Open the popup | Offline view with the saved price alerts | "Saved on this computer: Old shoes, target 850" | Pass | 10 Dec 2026 |
+| T180 | Extension | As T175 | 130 background prices for one product; 3,010 products at once | At most 120 prices and 3,000 products | 120 and 3,000 (642 ms) | Pass | 10 Dec 2026 |
+| T181 | FR-56 | JUnit ProductComparisonTest | One store with three matching listings (two copies) | One row: the closest match, the cheaper copy | 1 row, Rs 6,500 | Pass | 10 Dec 2026 |
+| T182 | Compare | Headless Chromium, dashboard Compare tab, 1440 px | Press Compare stores on the middle card | Side panel with Store, Current price, Best price, Match, Last seen, Open; the three cards keep their height | Panel 780 px wide; cards 201, 201, 201 px before and after | Pass | 10 Dec 2026 |
+| T183 | Compare | As T182, the server answers four rows with copies of one listing | Count the rows | Each store and listing once | 3 rows; best price on the cheapest | Pass | 10 Dec 2026 |
+| T184 | Compare | As T182, 390 px wide | Open the panel | Panel fits the screen; Store, price, Match, Open visible | 390 px | Pass | 10 Dec 2026 |
+| T185 | FR-55 | Headless Chromium with the extension, logged out in the extension | Log in on the website only, open the dashboard | Extension logged in as the same shopper without a click; box says connected | Same e-mail and token; "Extension connected to your account" | Pass | 10 Dec 2026 |
+| T186 | FR-51 | As T185, a shop never turned on (127.0.0.1) | Open a product page | Badge and price recorded without a permission question; a page without a product shows and sends nothing | 1 badge, 1 request; nothing on the About page | Pass | 10 Dec 2026 |
+| T187 | Speed | As T186 | Reload the product page | Same price within 10 minutes answered from memory | No second request; badge after 115 ms | Pass | 10 Dec 2026 |
+| T188 | Speed | As T186 | Open the popup on the product tab | Account and verdict shown at once | 225 to 348 ms, "Genuine Deal" | Pass | 10 Dec 2026 |
+| T189 | NFR-03 | As T186 | Turn off for this site, then Turn on for this site | Off: page reloads without Price Pulse; On: badge again at once, no reload, no error | 0 badges, then 1; no error message | Pass | 10 Dec 2026 |
+| T190 | Extension | As T185, Chrome just started | Website asks the extension for its status | Waits for the worker to wake instead of saying "not installed" | Connected in 3 of 3 runs | Pass | 10 Dec 2026 |
+| T191 | All | mvn test | Full test suite | 0 failures | 263 tests, 0 failures | Pass | 10 Dec 2026 |
